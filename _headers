@@ -1,5 +1,5 @@
-/
-  Link: </js/theme.js>; rel=preload; as=script
+/*
+  ! Link
 /media/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /fonts/*

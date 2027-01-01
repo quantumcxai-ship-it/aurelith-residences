@@ -12,10 +12,10 @@
 <style>
 /* The sections are the supplied designs, each in its own frame; one page scroll drives them all. */
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:#000}
-.t{position:relative;height:calc(var(--n,1)*100vh + var(--px,0px))} /* 100vh is the screen with the browser's bar folded away: it never changes while scrolling; __inset tells every section how much the bar covers */
-.t iframe{position:sticky;top:0;display:block;width:100%;height:100vh;border:0;background:inherit}
-#edge{position:fixed;visibility:hidden;pointer-events:none;width:0;top:0;height:100svh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);box-sizing:content-box}#hero{background:#fff}#opening{background:#f8f8f8}[data-theme=dark] #hero{background:#131a26}[data-theme=dark] #opening{background:#10151f}
+.t{position:relative;pointer-events:none;height:calc((var(--n,1) + var(--lead,0) + var(--stay,0))*100vh + var(--px,0px))} /* --stay: how long a section waits at its end while the next one dissolves in over it during that one's --lead */
+.t.over{--lead:.6;margin-top:-160vh}#opening,#water,#plan,#journey{--stay:.6} /* 100vh is the screen with the browser's bar folded away: it never changes while scrolling; __inset tells every section how much the bar covers */
+.t iframe{position:sticky;top:0;display:block;width:100%;height:100vh;border:0;pointer-events:auto;will-change:opacity}.over iframe{opacity:0}
+#edge{position:fixed;visibility:hidden;pointer-events:none;width:0;top:0;height:100svh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);box-sizing:content-box}body{background:#f8f8f8}#hero{background:#fff}[data-theme=dark] body{background:#10151f}[data-theme=dark] #hero{background:#131a26}
 #water{--px:2100px}#journey{--px:13000px}
 @media (max-width:700px){#opening{--n:5!important}#water{--px:1700px}#journey{--px:10000px}}
 </style>
@@ -25,15 +25,15 @@ body{background:#000}
 <main>
 <section class="t flow" id="hero" data-title="Aurelith residences"></section>
 <section class="t flow" id="opening" data-title="The residence" style="--n:3.5"></section>
-<section class="t reel" id="water" data-title="From the water" style="background:#000"></section>
-<section class="t" id="plan" data-title="Floor plan" style="background:#101f36"></section>
-<section class="t reel" id="journey" data-title="The journey through the house" style="background:#0b181e"></section>
-<section class="t flow" id="closing" data-title="Closing" style="--n:2;background:#0e0c0a"></section>
+<section class="t over reel" id="water" data-title="From the water"></section>
+<section class="t over" id="plan" data-title="Floor plan"></section>
+<section class="t over reel" id="journey" data-title="The journey through the house"></section>
+<section class="t over flow" id="closing" data-title="Closing" style="--n:2"></section>
 </main>
 <script>
 /* what the browser's own bars cover at the top and at the bottom of a full screen */
 const edge = document.getElementById('edge'), inset = window.__inset = () => { const s = getComputedStyle(edge), px = v => parseFloat(v) || 0; return { top: px(s.paddingTop), bottom: Math.max(px(s.paddingBottom), all[0].frame ? all[0].frame.offsetHeight - px(s.height) : 0) } }, insets = () => { const i = inset(); all.forEach(t => { const r = t.win?.document.documentElement; if (r) { r.style.setProperty('--vt', i.top + 'px'); r.style.setProperty('--vb', i.bottom + 'px') } }) }
-const all = [...document.querySelectorAll('.t')].map(el => ({ el, id: el.id, want: 0, kind: el.classList.contains('flow') ? 'flow' : el.classList.contains('reel') ? 'reel' : '' }))
+const all = [...document.querySelectorAll('.t')].map(el => ({ el, id: el.id, want: 0, lead: el.classList.contains('over') ? .6 : 0, stay: /opening|water|plan|journey/.test(el.id) ? .6 : 0, kind: el.classList.contains('flow') ? 'flow' : el.classList.contains('reel') ? 'reel' : '' }))
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, topOf = t => t.el.getBoundingClientRect().top
 let glide = 0
 /* links glide to their place and always arrive; any scroll by hand takes over */
@@ -43,26 +43,31 @@ const go = (y, b = 'smooth') => {
   const t0 = performance.now(), ms = Math.min(1300, 450 + Math.abs(d) * .25), run = now => { const k = Math.min(1, Math.max(0, now - t0) / ms), e = k < .5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2; scrollTo({ top: from + d * e, behavior: 'instant' }); if (k < 1) glide = requestAnimationFrame(run) }; glide = requestAnimationFrame(run)
 }
 const stop = () => cancelAnimationFrame(glide), hands = w => ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(n => w.addEventListener(n, stop, { passive: true, capture: true })); hands(window)
+const leadOf = t => t.frame ? t.lead * t.frame.offsetHeight : 0, roomOf = t => t.el.offsetHeight - t.frame.offsetHeight * (1 + t.lead + t.stay)
 function sync(t) {
-  if (!t.win) return; const top = topOf(t), room = t.el.offsetHeight - t.frame.offsetHeight
+  if (!t.win) return; const top = topOf(t) + leadOf(t), room = roomOf(t)
+  if (t.lead && t.frame.dataset.ready) { // the section before fades out into the page's colour, then this one appears: their texts never mix
+    const k = Math.min(1, Math.max(0, 1 - top / leadOf(t))), e = v => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v) }, o = e((k - .42) / .58), p = all[all.indexOf(t) - 1]
+    if (k !== t.k) { t.k = k; t.o = o; const s = t.frame.style; s.opacity = o; s.pointerEvents = o < .5 ? 'none' : ''; s.visibility = o ? '' : 'hidden'; p.covered = k >= .6; if (p.frame && (k > 0 || p.faded)) { p.faded = k > 0; p.frame.style.opacity = (p.o ?? 1) * (1 - e(k / .6)); p.frame.style.visibility = p.covered || p.o === 0 ? 'hidden' : '' } }
+  }
   if (t.kind === 'flow') { const y = Math.round(Math.min(Math.max(0, -top), room)); if (y !== t.want || Math.abs(t.win.scrollY - y) > 1) { t.want = y; t.win.scrollTo({ top: y, left: 0, behavior: 'instant' }) } }
-  if (t.kind === 'reel' && t.win.__reel) { const near = top < innerHeight * 1.5 && top + t.el.offsetHeight > -innerHeight * .5, p = Math.min(1, Math.max(0, -top / room)); if (near) { if (p !== t.p) { t.p = p; t.win.__reel(p) } else t.win.__wake() } if (!near) t.win.__rest() }
+  if (t.kind === 'reel' && t.win.__reel) { const near = !t.covered && top < innerHeight * 1.5 && top + t.el.offsetHeight > -innerHeight * .5, p = Math.min(1, Math.max(0, -top / room)); if (near) { if (p !== t.p) { t.p = p; t.win.__reel(p) } else t.win.__wake() } if (!near) t.win.__rest() }
 }
 const syncAll = () => all.forEach(sync)
 /* links from inside the sections: section, element in it, moment of the journey */
 window.__go = (id, at, frame) => {
-  const t = all.find(x => x.id === id); if (!t) return; mount(t); let y = scrollY + topOf(t)
+  const t = all.find(x => x.id === id); if (!t) return; mount(t); let y = scrollY + topOf(t) + leadOf(t)
   const arrive = n => { const to = at && t.doc?.getElementById(at); if (at && !to && n) return setTimeout(arrive, 50, n - 1); if (frame != null && !t.win?.__at && n) return setTimeout(arrive, 50, n - 1)
-    if (to) y += to.getBoundingClientRect().top + t.win.scrollY; else if (frame != null && t.win?.__at) y += t.win.__at(frame) * (t.el.offsetHeight - t.frame.offsetHeight); go(y) }
+    if (to) y += to.getBoundingClientRect().top + t.win.scrollY; else if (frame != null && t.win?.__at) y += t.win.__at(frame) * roomOf(t); go(y) }
   arrive(100)
 }
 function connect(t) {
   const { win, doc } = t; hands(win); insets(); const s = doc.createElement('style'); s.textContent = t.kind === 'flow' ? 'html{overflow:hidden!important}body{overflow:visible!important}' : 'html,body{overscroll-behavior:auto!important}'; doc.head.append(s)
   if (t.kind === 'flow') {
-    const size = () => { const h = Math.max(doc.body.offsetHeight, t.frame.offsetHeight); if (Math.abs(h - t.el.offsetHeight) > 1) { const above = topOf(t) + t.el.offsetHeight <= 0, d = h - t.el.offsetHeight; t.el.style.height = h + 'px'; if (above) scrollBy({ top: d, behavior: 'instant' }) } sync(t) }
+    const size = () => { const h = Math.max(doc.body.offsetHeight, t.frame.offsetHeight) + t.frame.offsetHeight * (t.lead + t.stay); if (Math.abs(h - t.el.offsetHeight) > 1) { const above = topOf(t) + t.el.offsetHeight <= 0, d = h - t.el.offsetHeight; t.el.style.height = h + 'px'; if (above) scrollBy({ top: d, behavior: 'instant' }) } sync(t) }
     new win.ResizeObserver(size).observe(doc.body); size()
-    win.addEventListener('scroll', () => { if (Math.abs(win.scrollY - t.want) > 2) go(scrollY + topOf(t) + win.scrollY, 'instant') }) // keyboard focus moves the inner page: follow it
-    doc.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a || a.dataset.to) return; e.preventDefault(); const to = a.hash.length > 1 && doc.getElementById(a.hash.slice(1)); go(scrollY + topOf(t) + (to ? to.getBoundingClientRect().top + win.scrollY : 0)) })
+    win.addEventListener('scroll', () => { if (Math.abs(win.scrollY - t.want) > 2) go(scrollY + topOf(t) + leadOf(t) + win.scrollY, 'instant') }) // keyboard focus moves the inner page: follow it
+    doc.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a || a.dataset.to) return; e.preventDefault(); const to = a.hash.length > 1 && doc.getElementById(a.hash.slice(1)); go(scrollY + topOf(t) + leadOf(t) + (to ? to.getBoundingClientRect().top + win.scrollY : 0)) })
   } else {
     if (t.kind) doc.documentElement.style.overflow = 'hidden'
     win.addEventListener('keydown', e => { if (e.defaultPrevented || e.target.closest('[role=slider],[role=tab]')) return; const d = { ArrowDown: 90, ArrowUp: -90, PageDown: innerHeight * .85, PageUp: -innerHeight * .85, ' ': e.target.closest('button') ? 0 : innerHeight * .85 }[e.key]; if (d) { e.preventDefault(); scrollBy({ top: d, behavior: calm ? 'instant' : 'smooth' }) } else if (e.key === 'Home') go(0); else if (e.key === 'End') go(document.body.scrollHeight) })
@@ -77,7 +82,7 @@ function mount(t) {
 }
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { mount(all.find(t => t.el === e.target)); io.unobserve(e.target) } }), { rootMargin: '150% 0px' })
 /* while someone looks at the first screen, the first picture of every section below is fetched, one after the other */
-const ahead = ['water.webp', 'water-0-p.mp4', 'water-1-p.mp4', 'water-2-p.mp4', 'turn/0-000.webp', 'aerial.webp', ...[...Array(19).keys()].map(k => `journey-${k}-p.mp4`), 'shade-1.webp', 'stone.webp'], warm = () => { let n = ahead.shift(); if (n && (/^water/.test(n) && __night('water') || /^(journey|aerial)/.test(n) && __night('journey'))) n = 'night/' + n; n = n?.replace('-p.mp4', __slow() ? '-q.mp4' : '-p.mp4'); if (!n || n.endsWith('mp4') && navigator.connection?.saveData) return; if (n.endsWith('mp4')) return fetch('media/' + n).then(r => r.arrayBuffer()).then(warm, warm); const i = new Image(); i.onload = i.onerror = warm; i.src = 'media/' + n }; // three at a time // under about 0.6 MB a second, measured on the pictures of the first screen: the lightest previews
+const ahead = ['water.webp', 'water-0-p.mp4', 'water-1-p.mp4', 'water-2-p.mp4', 'turn/0-000.webp', 'aerial.webp', ...[...Array(19).keys()].map(k => `journey-${k}-p.mp4`), 'shade-1.webp', 'stone.webp'], warm = () => { let n = ahead.shift(); if (n === 'turn/0-000.webp' && document.documentElement.dataset.theme === 'light') n = 'light/' + n; if (n && (/^water/.test(n) && __night('water') || /^(journey|aerial)/.test(n) && __night('journey'))) n = 'night/' + n; n = n?.replace('-p.mp4', __slow() ? '-q.mp4' : '-p.mp4'); if (!n || n.endsWith('mp4') && navigator.connection?.saveData) return; if (n.endsWith('mp4')) return fetch('media/' + n).then(r => r.arrayBuffer()).then(warm, warm); const i = new Image(); i.onload = i.onerror = warm; i.src = 'media/' + n }; // three at a time // under about 0.6 MB a second, measured on the pictures of the first screen: the lightest previews
   __slow = window.__slow = () => { if (warm.slow != null) return warm.slow; let z = 0, t = 0; for (const e of performance.getEntriesByType('resource').concat(all[0].win?.performance.getEntriesByType('resource') || [])) if (e.transferSize > 25000 && /avif|webp|jpg/.test(e.name)) { z += e.transferSize; t += e.responseEnd - e.responseStart } const c = navigator.connection; return warm.slow = z > 2e5 ? z / Math.max(1, t) < 300 : c?.downlink < 4 }, first = () => { if (first.done) return; first.done = 1; all.forEach(t => io.observe(t.el)); ['opening', 'water', 'plan', 'closing', 'journey'].forEach((id, k) => setTimeout(() => mount(all.find(t => t.id === id)), 60 + k * 220)); for (let k = 0; k < 3; k++) setTimeout(warm, 500 + k * 40) } // every section is ready before anyone scrolls to it
 /* the first screen has the connection to itself until all its pictures are there */
 mount(all[0]); all[0].frame.addEventListener('load', first); setTimeout(first, 6000); addEventListener('scroll', first, { passive: true, once: true }); if (scrollY > 0) first(); addEventListener('scroll', syncAll, { passive: true }); addEventListener('resize', () => { insets(); syncAll() })

@@ -46,8 +46,8 @@ function square(q) {
 const unzip = b => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 export class Reel {
   /* name: files <base><name>-<piece>-<l|s>.mp4; info: { frames, seg }; rests: the frames that exist as sharp pictures; fire: true when <name>-fire.* exists */
-  constructor(canvas, { base, name, frames, seg, small, onready, rests, fire, calm, night, w, h, blend }) {
-    net.rate ||= speed(); Object.assign(this, { canvas, base, blend, from: night ? base + 'night/' : base, ver: 0, name, frames, seg, onready, rests: rests || [], calm, small, cap: 36 })
+  constructor(canvas, { base, name, frames, seg, small, onready, rests, fire, calm, night, from, w, h, blend }) {
+    net.rate ||= speed(); Object.assign(this, { canvas, base, blend, from: from || (night ? base + 'night/' : base), ver: 0, name, frames, seg, onready, rests: rests || [], calm, small, cap: 36 })
     this.pos = 0; this.dir = 1; this.cache = new Map(); this.parts = []; this.flows = []; this.busy = null; this.drawn = ''; this.shown = -1; this.sharp = new Set(); this.fade = null; this.awake = false; this.loading = 0
     canvas.width = w || (small ? 1280 : 1920); canvas.height = h || (small ? 720 : 1080); this.codec = 'VideoDecoder' in window
     this.setup(); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null }); canvas.addEventListener('webglcontextrestored', () => { this.cache.clear(); this.low.cache.clear(); this.sharp.clear(); this.free = []; this.fade = null; this.drawn = ''; this.setup(); this.pump() })
@@ -133,8 +133,8 @@ export class Reel {
   }
   /* day or night: the old picture stays on top until the new one is decoded, then fades away; same camera, same moment */
   look(night) {
-    const from = night ? this.base + 'night/' : this.base; if (from === this.from) return; this.from = from; this.ver++
-    if (this.shown >= 0 && this.awake && this.gl) { this.drawn = ''; this.draw(); const c = this.canvas, g = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height, className: c.className }); g.getContext('2d').drawImage(c, 0, 0); g.style.cssText = c.style.cssText; g.id = c.id + 'Ghost'; g.dataset.ghost = ''; this.ghost?.remove(); this.ghost = g; c.after(g) }
+    const from = typeof night === 'string' ? night : night ? this.base + 'night/' : this.base; if (from === this.from) return; this.from = from; this.ver++
+    if (this.shown >= 0 && this.awake && this.gl) { this.drawn = ''; this.draw(); const c = this.canvas, g = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height, className: c.className, hidden: c.hidden }); g.getContext('2d').drawImage(c, 0, 0); g.style.cssText = c.style.cssText; g.id = c.id + 'Ghost'; g.dataset.ghost = ''; this.ghost?.remove(); this.ghost = g; c.after(g) }
     for (const k of [...this.cache.keys()]) this.drop(k); this.free.push(...this.low.cache.values()); this.low = { parts: [], cache: new Map(), loading: 0 }; this.parts = []; this.loading = 0; this.fade = null; this.asking = null; this.drawn = ''
     if (this.fv) { const t = this.fv.currentTime, ver = this.ver; fetch(`${from}${this.name}-fire.bin.gz`).then(r => r.arrayBuffer()).then(unzip).then(b => { if (ver === this.ver) { this.fire.bin = b; this.maskOf = -1 } }); this.fireReady = false; this.fv.src = from + this.name + '-fire.mp4'; this.fv.addEventListener('loadeddata', () => { this.fv.currentTime = t; this.flame(); this.drawn = ''; this.draw(); this.burn() }, { once: true }); this.fv.load() }
     this.load(); this.pump(); const wait = setInterval(() => { if (this.cache.has(Math.round(this.pos))) { clearInterval(wait); this.settle() } }, 120)

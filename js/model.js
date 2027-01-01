@@ -11,11 +11,12 @@ export class Model {
   constructor(box, { base = 'media/', onmove } = {}) {
     this.box = box; this.base = base; this.onmove = onmove; this.v = { turn: 0, z: 1, x: 0, y: 0 }; this.floor = -1; this.reels = []; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     this.sheet = box.querySelector('.sheet'); this.canvas = [0, 1, 2].map(() => this.sheet.appendChild(Object.assign(document.createElement('canvas'), { hidden: true, style: 'opacity:0' }))); this.sharp = this.sheet.appendChild(Object.assign(new Image(), { className: 'sharp', fetchPriority: 'high', alt: '', draggable: false })); this.pin = this.sheet.appendChild(Object.assign(document.createElement('div'), { className: 'mpin', hidden: true }))
+    this.from = () => base + (document.documentElement.dataset.theme === 'light' ? 'light/' : ''); addEventListener('themechange', () => { this.sharp.classList.remove('on'); this.reels.forEach(r => r?.look(this.from())); this.settle() }); // on white by day, on deep blue by night
     this.small = Math.min(innerWidth, innerHeight) < 600; this.ptr = new Map(); this.listen(); new ResizeObserver(() => this.paint()).observe(box)
   }
   show(f) {
     if (f === this.floor) return; this.floor = f; this.canvas.forEach((c, i) => { c.hidden = i !== f }); this.sharp.classList.remove('on')
-    this.reels[f] ??= new Reel(this.canvas[f], { base: this.base, name: 'turn' + f, frames: N, seg: N, small: this.small, w: this.small ? 720 : 1080, h: this.small ? 720 : 1080, blend: true, onready: () => { this.canvas[f].style.opacity = 1 } }); this.paint(); this.settle()
+    this.reels[f] ??= new Reel(this.canvas[f], { base: this.base, from: this.from(), name: 'turn' + f, frames: N, seg: N, small: this.small, w: this.small ? 720 : 1080, h: this.small ? 720 : 1080, blend: true, onready: () => { this.canvas[f].style.opacity = 1 } }); this.paint(); this.settle()
   }
   size() { return this.sheet.offsetWidth }
   limit() { const m = Math.max(0, this.size() * (this.v.z - .62) / 2); this.v.x = clamp(this.v.x, -m, m); this.v.y = clamp(this.v.y, -m, m) }
@@ -26,7 +27,7 @@ export class Model {
   /* at rest: the nearest sharp picture */
   settle() {
     clearTimeout(this.rest); this.rest = setTimeout(() => {
-      const t = Math.round(this.v.turn / 2) * 2, f = this.floor, n = ((t % N) + N) % N, src = `${this.base}turn/${f}-${String(n).padStart(3, '0')}.webp`, done = () => { if (this.floor === f && this.v.turn === t) this.sharp.classList.add('on') }
+      const t = Math.round(this.v.turn / 2) * 2, f = this.floor, n = ((t % N) + N) % N, src = `${this.from()}turn/${f}-${String(n).padStart(3, '0')}.webp`, done = () => { if (this.floor === f && this.v.turn === t) this.sharp.classList.add('on') }
       if (this.v.turn !== t) this.v.turn = t, this.paint(); if (this.sharp.getAttribute('src') !== src) { this.sharp.classList.remove('on'); this.sharp.src = src } this.sharp.decode().then(done, () => { })
     }, 140)
   }
