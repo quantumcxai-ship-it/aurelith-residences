@@ -18,7 +18,7 @@
   const play = v => { if (seen && !document.hidden && !calm) v.play().catch(() => { }) }
   const file = (v, n) => { if (!v.src && !calm) { v.preload = 'auto'; v.src = `media/hero/${n}-${size}.mp4` } }
   // the night pictures are fetched once the day is on screen, so that the switch is instant
-  const loadNight = () => loaded ??= Promise.all([...document.querySelectorAll('.night img')].map(i => { i.src = i.dataset.src; return i.decode().catch(() => { }) })).then(() => { file(night, 'night'); nights.forEach(n => { n.offsetWidth; n.classList.add('ready') }) })
+  const loadNight = () => loaded ??= Promise.all([...document.querySelectorAll('.night img')].map(i => { i.src = i.dataset.src; return i.decode().catch(() => { }) })).then(() => { if (!(navigator.connection?.downlink < 8)) file(night, 'night'); nights.forEach(n => { n.offsetWidth; n.classList.add('ready') }) })
   const show = first => {
     mode.setAttribute('aria-checked', String(dark())); clearTimeout(timer)
     const on = dark() ? night : day, off = dark() ? day : night

@@ -2,7 +2,7 @@
    decodes the frames around the current position (a <video> steps in where WebCodecs is missing) and the graphics card shows them.
    Between two frames the picture is moved along the camera's path, never mixed, so it stays sharp at any speed.
    At rest the film settles on a sharp photograph of the same moment. The fire burns on its own clock. */
-const GOP = 8
+const GOP = 8, LOW = 3, CHUNK = 96, net = { rate: 0, seen(bytes, ms, at) { if (ms < 25) return; /* from the browser's own store */ const r = bytes / Math.max(1, ms) * at; this.rate = this.rate ? this.rate * .5 + r * .5 : r } } // bytes per millisecond, shared by the films of a page
 function parse(buffer) {
   const d = new DataView(buffer), u32 = p => d.getUint32(p), type = p => String.fromCharCode(...new Uint8Array(buffer, p, 4))
   const kids = (a, z) => { const l = []; for (let p = a; p + 8 <= z;) { let n = u32(p), h = 8; if (n === 1) { n = Number(d.getBigUint64(p + 8)); h = 16 } else if (!n) n = z - p; if (n < 8) break; l.push({ type: type(p + 4), start: p + h, end: Math.min(z, p + n) }); p += n } return l }
@@ -45,11 +45,11 @@ const unzip = b => new Response(new Blob([b]).stream().pipeThrough(new Decompres
 export class Reel {
   /* name: files <base><name>-<piece>-<l|s>.mp4; info: { frames, seg }; rests: the frames that exist as sharp pictures; fire: true when <name>-fire.* exists */
   constructor(canvas, { base, name, frames, seg, small, onready, rests, fire, calm, night, w, h, blend }) {
-    Object.assign(this, { canvas, base, blend, from: night ? base + 'night/' : base, ver: 0, name, frames, seg, onready, rests: rests || [], calm, size: small || navigator.connection?.saveData || navigator.connection?.downlink < 6 ? 's' : 'l', cap: 36 })
+    Object.assign(this, { canvas, base, blend, from: night ? base + 'night/' : base, ver: 0, name, frames, seg, onready, rests: rests || [], calm, small, cap: 36 })
     this.pos = 0; this.dir = 1; this.cache = new Map(); this.parts = []; this.flows = []; this.busy = null; this.drawn = ''; this.shown = -1; this.sharp = new Set(); this.fade = null; this.awake = false; this.loading = 0
     canvas.width = w || (small ? 1280 : 1920); canvas.height = h || (small ? 720 : 1080); this.codec = 'VideoDecoder' in window
-    this.setup(); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null }); canvas.addEventListener('webglcontextrestored', () => { this.cache.clear(); this.sharp.clear(); this.free = []; this.fade = null; this.drawn = ''; this.setup(); this.pump() })
-    if (fire) this.lightFire()
+    this.setup(); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null }); canvas.addEventListener('webglcontextrestored', () => { this.cache.clear(); this.low.cache.clear(); this.sharp.clear(); this.free = []; this.fade = null; this.drawn = ''; this.setup(); this.pump() })
+    this.low = { parts: [], cache: new Map(), loading: 0 }; new IntersectionObserver(e => { this.seen = e.at(-1).isIntersecting; if (this.seen && this.awake) this.load() }).observe(canvas); if (fire) this.lightFire()
   }
   setup() {
     const gl = this.gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' }); if (!gl) return
@@ -61,44 +61,70 @@ export class Reel {
   texture() { const gl = this.gl, t = this.free.pop(); if (t) return t; const n = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, n); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return n }
   put(t, src, w, h) { const gl = this.gl; gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); src ? gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src) : gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); return t }
   bind(unit, t) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t) }
+  /* large, small or extra light film: what this connection can bring in time; the photographs at rest are always full size */
+  get size() { if (this.blend) return this.small || net.rate && net.rate < 1000 ? 's' : 'l'; const c = navigator.connection, r = net.rate || (c?.downlink || 5) * 125; return !this.small && r > 1000 && !c?.saveData ? 'l' : r > 450 && !c?.saveData ? 's' : 'x' }
   url(q) { return `${this.from}${this.name}-${q}-${this.size}.mp4` }
-  /* pieces are fetched two at a time, the nearest to the current position first and only a few ahead; small pictures always go before them, and a slow connection gets the lighter film */
+  /* pieces are fetched three at a time, the nearest to the current position first and only a few ahead; small pictures always go before them */
   load() {
-    const n = Math.ceil(this.frames / this.seg), here = this.pos / this.seg, far = this.pos > 0 ? 3.5 : .9
-    while (this.loading < 2) {
+    const n = Math.ceil(this.frames / this.seg), here = this.pos / this.seg, far = this.seg > 99 ? 1 : this.pos > 0 ? 10 : 3
+    this.preview(); while (this.loading < (this.low.loading && !(net.rate > 1000) ? 0 : this.seen || net.rate > 1000 ? 3 : 0)) { // off screen on a modest connection: only the preview
       let best = -1, d = 1e9
-      for (let q = 0; q < n; q++) { const k = q + .5 - here, c = Math.abs(k) * (k * this.dir < 0 ? 1.6 : 1); if (!this.parts[q] && c < far && c < d) { d = c; best = q } }
+      for (let q = 0; q < n; q++) { const k = q + .5 - here, c = Math.abs(k) * (k * this.dir < 0 ? 3 : 1); if (!this.parts[q] && c < far && c < d) { d = c; best = q } }
       if (best < 0) return
       const q = best, ver = this.ver; this.parts[q] = { wait: 1 }; this.loading++
       const t0 = performance.now(), get = u => fetch(u, { priority: 'low' }).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer() })
-      if (!this.blend) this.flows[q] ??= get(`${this.base}${this.name}-${q}.flow.gz`).then(unzip).then(b => { this.flows[q] = b }, () => { this.flows[q] = null })
-      get(this.url(q)).then(b => { if (b.byteLength / (performance.now() - t0) < 2000) this.size = 's'; if (ver === this.ver) this.parts[q] = this.codec ? parse(b) : { src: URL.createObjectURL(new Blob([b], { type: 'video/mp4' })) } })
+      if (!this.blend && this.size !== 'x') this.flows[q] ??= get(`${this.base}${this.name}-${q}.flow.gz`).then(unzip).then(b => { this.flows[q] = b }, () => { this.flows[q] = null })
+      get(this.url(q)).then(b => { net.seen(b.byteLength, performance.now() - t0, Math.max(1, this.loading)); if (ver === this.ver) this.parts[q] = this.codec ? parse(b) : { src: URL.createObjectURL(new Blob([b], { type: 'video/mp4' })) } })
         .catch(e => { console.warn('film piece', q, e.message); setTimeout(() => { if (ver === this.ver) { this.parts[q] = null; this.load() } }, 1500) })
         .finally(() => { if (ver === this.ver) this.loading--; this.load(); this.pump() })
     }
+  }
+  /* a very small version of the whole film goes ahead of everything else, so that the picture keeps moving on any connection */
+  preview() {
+    const L = this.low, ver = this.ver, n = Math.ceil(this.frames / CHUNK), here = this.pos / CHUNK; if (this.blend || !this.codec || L.off) return
+    while (L.loading < 2) {
+      let best = -1, d = this.pos > 0 ? 8 : 2; for (let q = 0; q < n; q++) { const k = q + .5 - here, c = Math.abs(k) * (k * this.dir < 0 ? 3 : 1); if (!L.parts[q] && c < d) { d = c; best = q } } if (best < 0) return
+      const q = best; L.parts[q] = { wait: 1 }; L.loading++
+      fetch(`${this.from}${this.name}-${q}-p.mp4`, { priority: 'high' }).then(r => { if (!r.ok) throw Error('preview ' + r.status); return r.arrayBuffer() }).then(b => { if (L === this.low) L.parts[q] = parse(b) })
+        .catch(() => { L.off = true }).finally(() => { L.loading--; if (ver === this.ver) { this.load(); this.sketch() } })
+    }
+  }
+  near(j) { return Math.min(Math.floor((this.frames - 1) / LOW), Math.round(j / LOW)) * LOW }
+  ready(j) { if (this.cache.has(j)) return true; const p = this.parts[Math.floor(j / this.seg)]; return (!p || !!p.wait) && this.low.cache.has(this.near(j)) }
+  async sketch() {
+    const L = this.low; if (L.busy || !this.gl || this.blend || L.off) return; const span = GOP * LOW, last = Math.floor((this.frames - 1) / span), g = Math.floor(this.pos / span), d = this.dir, need = [g, g + d, g + 2 * d, g - d].filter(q => q >= 0 && q <= last)
+    const q = need.find(q => { const p = L.parts[Math.floor(q * span / CHUNK)]; return p && !p.wait && !L.cache.has(q * span) }); if (q == null) return
+    const part = L.parts[Math.floor(q * span / CHUNK)], s0 = q * span % CHUNK / LOW; L.busy = true
+    try {
+      if (!L.dec || L.dec.state === 'closed') { L.dec = new VideoDecoder({ output: f => { if (L === this.low && this.gl) { const i = f.timestamp, old = L.cache.get(i); L.cache.set(i, this.put(old || this.texture(), f)) } f.close() }, error: () => { L.off = true } }); L.cfg = null }
+      if (L.cfg !== part) { L.dec.configure({ codec: part.codec, description: part.description, optimizeForLatency: true }); L.cfg = part }
+      for (let n = 0; n < GOP && part.samples[s0 + n]; n++) L.dec.decode(new EncodedVideoChunk({ type: n ? 'delta' : 'key', timestamp: q * span + n * LOW, data: part.samples[s0 + n] })); await L.dec.flush()
+    } catch { L.off = true }
+    L.busy = false; if (L !== this.low) return; for (const k of [...L.cache.keys()]) if (!need.includes(Math.floor(k / span)) && L.cache.size > 48) { this.free.push(L.cache.get(k)); L.cache.delete(k) }
+    this.draw(); this.sketch()
   }
   /* how far the film can go from a towards b right now: it never skips or jumps back, it waits a moment for the next picture */
   reach(a, b) {
     const now = performance.now(), d = Math.sign(b - a), top = this.frames - 1, x = Math.min(a, top), y = Math.min(b, top); if (x === y) return b
     let i = d > 0 ? Math.floor(x) : Math.ceil(x); const end = d > 0 ? Math.ceil(y) : Math.floor(y); this.want = end; this.dir = d
-    if (!this.cache.has(i) && !this.cache.has(i + d)) { if (now - (this.since ??= now) > 400) { this.since = null; this.lost = true; return b } this.pump(); return a } // nothing here yet
-    while (i !== end && this.cache.has(i + d)) i += d
+    if (!this.ready(i) && !this.ready(i + d)) { if (now - (this.since ??= now) > 400) { this.since = null; this.lost = true; return b } this.pump(); return a } // nothing here yet
+    while (i !== end && this.ready(i + d)) i += d
     if (i === end) { this.since = null; return b }
     if (Math.abs(i - x) > .01) { this.since = null; return i } if (now - (this.since ??= now) > 400) { this.since = null; return b } this.pump(); return a
   }
-  seek(f) { f = Math.min(this.frames - 1, Math.max(0, f)); if (Math.abs(f - this.pos) > .01) this.dir = f > this.pos ? 1 : -1; this.pos = f; this.awake = true; this.load(); this.draw(); this.pump(); this.burn() }
+  seek(f) { f = Math.min(this.frames - 1, Math.max(0, f)); if (Math.abs(f - this.pos) > .01) this.dir = f > this.pos ? 1 : -1; this.pos = f; this.awake = true; this.load(); this.draw(); this.pump(); this.sketch(); this.fireNear?.(); this.burn() }
   stop(f) { if (f >= this.frames - 1 || !this.rests.length) return f; let b = f, d = 1e9; for (const r of this.rests) if (Math.abs(r - f) < d) { d = Math.abs(r - f); b = r } return b }
   draw() {
     const gl = this.gl; if (!gl) return; let i = Math.floor(this.pos), a = this.pos - i; if (a > .985) { i++; a = 0 } if (a < .015) a = 0
     let A = this.cache.get(i), B = a ? this.cache.get(i + 1) : null
-    if (!A && B) { A = B; B = null; i++ } if (!A) { let d = this.shown < 0 ? 1e9 : Math.abs(this.shown - this.pos) + .01; for (const k of this.cache.keys()) if (Math.abs(k - this.pos) < d) { d = Math.abs(k - this.pos); A = this.cache.get(k); i = k } B = null; if (!A) return }
-    const fire = this.fireAt(i + (B ? a : 0)), key = `${i}|${B ? a.toFixed(3) : 0}|${this.fade ? this.fade.k.toFixed(2) : ''}|${fire ? this.tick : ''}`; if (key === this.drawn) return; this.drawn = key
+    if (!A && B) { A = B; B = null; i++ } const exact = !!A; if (!A) { let d = this.shown < 0 ? 1e9 : Math.abs(this.shown - this.pos) + .01; for (const k of this.cache.keys()) if (Math.abs(k - this.pos) < d) { d = Math.abs(k - this.pos); A = this.cache.get(k); i = k } B = null; const k = this.near(this.pos), low = this.low.cache.get(k); if (low && (!A || Math.abs(k - this.pos) < Math.abs(i - this.pos))) { A = low; i = k } if (!A) return }
+    const fire = this.fireAt(i + (B ? a : 0)), key = `${exact}${i}|${B ? a.toFixed(3) : 0}|${this.fade ? this.fade.k.toFixed(2) : ''}|${fire ? this.tick : ''}`; if (key === this.drawn) return; this.drawn = key
     this.bind(0, A); this.bind(1, B || A); let two = 0
     if (B && this.blend) two = .001 // the turning model: 3 degrees between pictures, a plain fade
     else if (B) { const q = Math.floor(i / this.seg), buf = this.flows[q]; if (buf instanceof ArrayBuffer) { const o = (i % this.seg) * 10372; two = new DataView(buf).getFloat32(o, true) * 127
       if (this.flowOf !== i) { this.flowOf = i; this.bind(3, this.M); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8_SNORM, 96, 54, 0, gl.RG, gl.BYTE, new Int8Array(buf, o + 4, 10368)) } } }
     this.bind(3, this.M); gl.uniform1f(this.u.a, two || a < .5 ? a : 0); gl.uniform1f(this.u.two, two / 1920); if (B && !two && a >= .5) this.bind(0, B)
-    const f = this.fade; gl.uniform1f(this.u.s, f && f.at === i && !B ? f.k : 0); if (f) this.bind(2, f.tex)
+    const f = this.fade; gl.uniform1f(this.u.s, f && !B && (f.at === i || !exact && f.at === this.pos) ? f.k : 0); if (f) this.bind(2, f.tex)
     gl.uniform1f(this.u.hit, fire ? fire.fade : 0)
     if (fire) { gl.uniformMatrix3fv(this.u.H, false, square(fire.quad)); gl.uniform3fv(this.u.gain, fire.gain); const t = performance.now() / 1000; gl.uniform1f(this.u.flick, .035 * Math.sin(t * 9.1) + .03 * Math.sin(t * 15.7 + 1) + .02 * Math.sin(t * 23.3 + 2)); this.bind(4, this.F); this.bind(5, this.K); if (this.maskOf !== fire.n) { this.maskOf = fire.n; gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 64, 40, 0, gl.RED, gl.UNSIGNED_BYTE, fire.mask) } }
     gl.drawArrays(gl.TRIANGLES, 0, 3); if (this.shown < 0) this.onready?.(); this.shown = i; if (this.ghost) { const g = this.ghost; this.ghost = null; g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: this.calm ? 1 : 900, easing: 'ease', fill: 'forwards' }).finished.then(() => g.remove()) }
@@ -107,7 +133,7 @@ export class Reel {
   look(night) {
     const from = night ? this.base + 'night/' : this.base; if (from === this.from) return; this.from = from; this.ver++
     if (this.shown >= 0 && this.awake && this.gl) { this.drawn = ''; this.draw(); const c = this.canvas, g = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height, className: c.className }); g.getContext('2d').drawImage(c, 0, 0); g.style.cssText = c.style.cssText; g.id = c.id + 'Ghost'; g.dataset.ghost = ''; this.ghost?.remove(); this.ghost = g; c.after(g) }
-    for (const k of [...this.cache.keys()]) this.drop(k); this.parts = []; this.loading = 0; this.fade = null; this.asking = null; this.drawn = ''
+    for (const k of [...this.cache.keys()]) this.drop(k); this.free.push(...this.low.cache.values()); this.low = { parts: [], cache: new Map(), loading: 0 }; this.parts = []; this.loading = 0; this.fade = null; this.asking = null; this.drawn = ''
     if (this.fv) { const t = this.fv.currentTime, ver = this.ver; fetch(`${from}${this.name}-fire.bin.gz`).then(r => r.arrayBuffer()).then(unzip).then(b => { if (ver === this.ver) { this.fire.bin = b; this.maskOf = -1 } }); this.fireReady = false; this.fv.src = from + this.name + '-fire.mp4'; this.fv.addEventListener('loadeddata', () => { this.fv.currentTime = t; this.flame(); this.drawn = ''; this.draw(); this.burn() }, { once: true }); this.fv.load() }
     this.load(); this.pump(); const wait = setInterval(() => { if (this.cache.has(Math.round(this.pos))) { clearInterval(wait); this.settle() } }, 120)
   }
@@ -118,7 +144,7 @@ export class Reel {
     fetch(url, { priority: 'high' }).then(r => r.blob()).then(b => createImageBitmap(b)).then(async im => {
       for (let n = 0; n < 8 && !this.cache.has(i) && this.asking === mine; n++) await new Promise(r => setTimeout(r, 30))
       if (this.asking !== mine || this.pos !== i || !this.gl) return im.close()
-      if (!this.cache.has(i)) { this.cache.set(i, this.put(this.texture(), im)); this.sharp.add(i); im.close(); return this.draw() } // the film is still on its way: show the photograph first
+      if (!this.cache.has(i) && !this.low.cache.has(this.near(i))) { this.cache.set(i, this.put(this.texture(), im)); this.sharp.add(i); im.close(); return this.draw() } // the film is still on its way: show the photograph first
       const f = this.fade = { at: i, k: 0, tex: this.put(this.texture(), im) }, t0 = performance.now(); im.close()
       const run = now => { if (this.fade !== f || !this.gl) return; f.k = Math.min(1, Math.max(0, now - t0) / 180); if (this.pos !== i) f.k = 1
         if (f.k < 1) { this.draw(); return requestAnimationFrame(run) } const old = this.cache.get(i); if (old) this.free.push(old); this.cache.set(i, f.tex); this.sharp.add(i); this.fade = null; this.draw() }; requestAnimationFrame(run)
@@ -126,8 +152,9 @@ export class Reel {
   }
   /* ---------- the fire ---------- */
   async lightFire() {
-    const [info, bin] = await Promise.all([fetch(`${this.base}${this.name}-fire.json`).then(r => r.json()), fetch(`${this.from}${this.name}-fire.bin.gz`).then(r => r.arrayBuffer()).then(unzip)])
-    this.fire = { ...info, bin }; const v = this.fv = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, preload: 'auto', src: `${this.from}${this.name}-fire.mp4` }); this.tick = 0
+    const [info] = await Promise.all([fetch(`${this.base}${this.name}-fire.json`).then(r => r.json()), null])
+    await new Promise(r => { this.fireNear = () => { if (Math.abs(this.pos - info.first) < 420) { this.fireNear = null; r() } }; this.fireNear() }) // its video is fetched when the camera comes near
+    const bin = await fetch(`${this.from}${this.name}-fire.bin.gz`).then(r => r.arrayBuffer()).then(unzip); this.fire = { ...info, bin }; const v = this.fv = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, preload: 'auto', src: `${this.from}${this.name}-fire.mp4` }); this.tick = 0
     v.addEventListener('loadeddata', () => { this.flame(); this.burn() }, { once: true }); v.load()
   }
   record(n) { const f = this.fire, k = n - f.first; if (k < 0 || k >= f.count) return null; const o = k * 2612, v = new Float32Array(f.bin, o, 13); return v[11] > 0 ? { v, mask: new Uint8Array(f.bin, o + 52, 2560) } : null }
@@ -155,8 +182,8 @@ export class Reel {
   drop(k) { this.free.push(this.cache.get(k)); this.cache.delete(k); this.sharp.delete(k) }
   trim() { if (this.cache.size <= this.cap) return; const need = this.groups(), far = [...this.cache.keys()].filter(k => !need.includes(Math.floor(k / GOP))).sort((a, b) => Math.abs(b - this.pos) - Math.abs(a - this.pos)); for (const k of far.slice(0, this.cache.size - this.cap)) this.drop(k) }
   /* far off screen: the fire pauses and the pictures' memory goes back */
-  rest() { this.awake = false; if (!this.cache.size || this.busy || !this.gl) return; for (const k of [...this.cache.keys()]) if (Math.abs(k - this.pos) > 2) this.drop(k); for (const t of this.free) this.gl.deleteTexture(t); this.free = [] }
-  wake() { if (this.awake) return; this.awake = true; this.pump(); this.burn() }
+  rest() { this.awake = false; if (!this.cache.size || this.busy || !this.gl) return; for (const k of [...this.cache.keys()]) if (Math.abs(k - this.pos) > 2) this.drop(k); for (const [k, t] of this.low.cache) { this.free.push(t); this.low.cache.delete(k) } for (const t of this.free) this.gl.deleteTexture(t); this.free = [] }
+  wake() { if (this.awake) return; this.awake = true; this.pump(); this.sketch(); this.burn() }
   keep(i, src) { if (!this.gl || this.sharp.has(i)) return; const old = this.cache.get(i); this.cache.set(i, this.put(old || this.texture(), src)) }
   async decode(a, z, part) {
     const s0 = a % this.seg, ver = this.ver
