@@ -31,7 +31,8 @@
   window.addEventListener('themechange', () => show(false))
   const wind = () => { const v = dark() ? night : day; seen && !document.hidden ? play(v) : (day.pause(), night.pause()) }
   new IntersectionObserver(e => { seen = e[e.length - 1].isIntersecting; wind() }).observe(document.querySelector('.hero')); document.addEventListener('visibilitychange', wind)
-  show(true); if (!dark()) { const later = () => setTimeout(loadNight, 1200); document.readyState === 'complete' ? later() : addEventListener('load', later) }
+  const later = () => { show(true); if (!dark()) setTimeout(loadNight, 2500) } // pictures first, then the wind, then the night
+  mode.setAttribute('aria-checked', String(dark())); document.readyState === 'complete' || dark() ? later() : addEventListener('load', later)
   // inside the full page the outer page does the scrolling
   document.querySelector('.scroll__btn').addEventListener('click', () => parent !== window && parent.__go ? parent.__go('opening') : scrollBy({ top: innerHeight * 0.9, behavior: 'smooth' }))
 })()

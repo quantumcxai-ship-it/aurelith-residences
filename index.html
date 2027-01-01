@@ -8,6 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230f1b2d'/%3E%3Cpath d='M6 26V15L16 5l10 10v11M11.5 26v-8l4.5-5 4.5 5v8' fill='none' stroke='%23d9d3c7' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
 <title>Aurelith | A house on the fjord</title>
 <script src="js/theme.js"></script>
+<link rel="preload" as="image" type="image/avif" href="media/hero/day.avif" fetchpriority="high"><link rel="preload" as="image" type="image/avif" href="media/hero/day-house.avif" fetchpriority="high"><link rel="preload" as="image" href="media/hero/card-door.jpg"><link rel="preload" as="image" href="media/hero/card-shell.jpg">
 <style>
 /* The sections are the supplied designs, each in its own frame; one page scroll drives them all. */
 *{margin:0;padding:0;box-sizing:border-box}
@@ -73,8 +74,10 @@ function mount(t) {
 }
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { mount(all.find(t => t.el === e.target)); io.unobserve(e.target) } }), { rootMargin: '150% 0px' })
 /* while someone looks at the first screen, the first picture of every section below is fetched, one after the other */
-const ahead = ['water.webp', 'water-0-p.mp4', 'water-1-p.mp4', 'water-2-p.mp4', 'turn/0-000.webp', 'aerial.webp', ...[...Array(19).keys()].map(k => `journey-${k}-p.mp4`), 'shade-1.webp', 'stone.webp'], warm = () => { const n = ahead.shift(); if (!n || n.endsWith('mp4') && navigator.connection?.saveData) return; if (n.endsWith('mp4')) return fetch('media/' + n).then(r => r.arrayBuffer()).then(warm, warm); const i = new Image(); i.onload = i.onerror = warm; i.src = 'media/' + n }; setTimeout(warm, 900)
-mount(all[0]); all.forEach(t => io.observe(t.el)); addEventListener('scroll', syncAll, { passive: true }); addEventListener('resize', syncAll)
+const ahead = ['water.webp', 'water-0-p.mp4', 'water-1-p.mp4', 'water-2-p.mp4', 'turn/0-000.webp', 'aerial.webp', ...[...Array(19).keys()].map(k => `journey-${k}-p.mp4`), 'shade-1.webp', 'stone.webp'], warm = () => { const n = ahead.shift()?.replace('-p.mp4', __slow() ? '-q.mp4' : '-p.mp4'); if (!n || n.endsWith('mp4') && navigator.connection?.saveData) return; if (n.endsWith('mp4')) return fetch('media/' + n).then(r => r.arrayBuffer()).then(warm, warm); const i = new Image(); i.onload = i.onerror = warm; i.src = 'media/' + n }; // under about 0.6 MB a second, measured on the pictures of the first screen: the lightest previews
+  __slow = window.__slow = () => { if (warm.slow != null) return warm.slow; let z = 0, t = 0; for (const e of performance.getEntriesByType('resource').concat(all[0].win?.performance.getEntriesByType('resource') || [])) if (e.transferSize > 25000 && /avif|webp|jpg/.test(e.name)) { z += e.transferSize; t += e.responseEnd - e.responseStart } const c = navigator.connection; return warm.slow = z > 2e5 ? z / Math.max(1, t) < 300 : c?.downlink < 4 }, first = () => { if (first.done) return; first.done = 1; all.forEach(t => io.observe(t.el)); setTimeout(warm, 600) }
+/* the first screen has the connection to itself until all its pictures are there */
+mount(all[0]); all[0].frame.addEventListener('load', first); setTimeout(first, 6000); addEventListener('scroll', first, { passive: true, once: true }); if (scrollY > 0) first(); addEventListener('scroll', syncAll, { passive: true }); addEventListener('resize', syncAll)
 </script>
 </body>
 </html>

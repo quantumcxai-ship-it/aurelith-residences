@@ -2,6 +2,8 @@
    decodes the frames around the current position (a <video> steps in where WebCodecs is missing) and the graphics card shows them.
    Between two frames the picture is moved along the camera's path, never mixed, so it stays sharp at any speed.
    At rest the film settles on a sharp photograph of the same moment. The fire burns on its own clock. */
+/* how fast this connection is, from the pictures already fetched (bytes per millisecond; 0 when they came from the browser's own store) */
+const speed = () => { try { let z = 0, t = 0; for (const w of [parent, parent.document.querySelector('iframe')?.contentWindow, window]) for (const e of w?.performance.getEntriesByType('resource') || []) if (e.transferSize > 25000) { z += e.transferSize; t += e.responseEnd - e.responseStart } return z > 2e5 ? z / Math.max(1, t) * 2 : 0 } catch { return 0 } }
 const GOP = 8, LOW = 3, CHUNK = 96, net = { rate: 0, seen(bytes, ms, at) { if (ms < 25) return; /* from the browser's own store */ const r = bytes / Math.max(1, ms) * at; this.rate = this.rate ? this.rate * .5 + r * .5 : r } } // bytes per millisecond, shared by the films of a page
 function parse(buffer) {
   const d = new DataView(buffer), u32 = p => d.getUint32(p), type = p => String.fromCharCode(...new Uint8Array(buffer, p, 4))
@@ -45,7 +47,7 @@ const unzip = b => new Response(new Blob([b]).stream().pipeThrough(new Decompres
 export class Reel {
   /* name: files <base><name>-<piece>-<l|s>.mp4; info: { frames, seg }; rests: the frames that exist as sharp pictures; fire: true when <name>-fire.* exists */
   constructor(canvas, { base, name, frames, seg, small, onready, rests, fire, calm, night, w, h, blend }) {
-    Object.assign(this, { canvas, base, blend, from: night ? base + 'night/' : base, ver: 0, name, frames, seg, onready, rests: rests || [], calm, small, cap: 36 })
+    net.rate ||= speed(); Object.assign(this, { canvas, base, blend, from: night ? base + 'night/' : base, ver: 0, name, frames, seg, onready, rests: rests || [], calm, small, cap: 36 })
     this.pos = 0; this.dir = 1; this.cache = new Map(); this.parts = []; this.flows = []; this.busy = null; this.drawn = ''; this.shown = -1; this.sharp = new Set(); this.fade = null; this.awake = false; this.loading = 0
     canvas.width = w || (small ? 1280 : 1920); canvas.height = h || (small ? 720 : 1080); this.codec = 'VideoDecoder' in window
     this.setup(); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null }); canvas.addEventListener('webglcontextrestored', () => { this.cache.clear(); this.low.cache.clear(); this.sharp.clear(); this.free = []; this.fade = null; this.drawn = ''; this.setup(); this.pump() })
@@ -61,19 +63,19 @@ export class Reel {
   texture() { const gl = this.gl, t = this.free.pop(); if (t) return t; const n = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, n); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return n }
   put(t, src, w, h) { const gl = this.gl; gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); src ? gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src) : gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); return t }
   bind(unit, t) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t) }
-  /* large, small or extra light film: what this connection can bring in time; the photographs at rest are always full size */
-  get size() { if (this.blend) return this.small || net.rate && net.rate < 1000 ? 's' : 'l'; const c = navigator.connection, r = net.rate || (c?.downlink || 5) * 125; return !this.small && r > 1000 && !c?.saveData ? 'l' : r > 450 && !c?.saveData ? 's' : 'x' }
+  /* full film, a lighter one of the same size, or the one for phones; never smaller than that: on a slow connection the preview bridges the wait */
+  get size() { if (this.blend) return this.small || net.rate && net.rate < 1000 ? 's' : 'l'; const c = navigator.connection, r = net.rate || (c?.downlink || 5) * 125; return this.small || c?.saveData ? 's' : r > (net.rate ? 2000 : 1100) ? 'l' : 'm' }
   url(q) { return `${this.from}${this.name}-${q}-${this.size}.mp4` }
   /* pieces are fetched three at a time, the nearest to the current position first and only a few ahead; small pictures always go before them */
   load() {
     const n = Math.ceil(this.frames / this.seg), here = this.pos / this.seg, far = this.seg > 99 ? 1 : this.pos > 0 ? 10 : 3
-    this.preview(); while (this.loading < (this.low.loading && !(net.rate > 1000) ? 0 : this.seen || net.rate > 1000 ? 3 : 0)) { // off screen on a modest connection: only the preview
+    this.preview(); while (this.loading < (net.slow && performance.now() - this.moved < 400 ? 0 : this.low.loading && !(net.rate > 1000) ? 0 : this.seen || net.rate > 1000 ? 3 : this.low.loading ? 0 : 1)) { // off screen on a modest connection: only the preview
       let best = -1, d = 1e9
       for (let q = 0; q < n; q++) { const k = q + .5 - here, c = Math.abs(k) * (k * this.dir < 0 ? 3 : 1); if (!this.parts[q] && c < far && c < d) { d = c; best = q } }
       if (best < 0) return
       const q = best, ver = this.ver; this.parts[q] = { wait: 1 }; this.loading++
       const t0 = performance.now(), get = u => fetch(u, { priority: 'low' }).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer() })
-      if (!this.blend && this.size !== 'x') this.flows[q] ??= get(`${this.base}${this.name}-${q}.flow.gz`).then(unzip).then(b => { this.flows[q] = b }, () => { this.flows[q] = null })
+      if (!this.blend && !(net.rate < 400 && net.rate)) this.flows[q] ??= get(`${this.base}${this.name}-${q}.flow.gz`).then(unzip).then(b => { this.flows[q] = b }, () => { this.flows[q] = null })
       get(this.url(q)).then(b => { net.seen(b.byteLength, performance.now() - t0, Math.max(1, this.loading)); if (ver === this.ver) this.parts[q] = this.codec ? parse(b) : { src: URL.createObjectURL(new Blob([b], { type: 'video/mp4' })) } })
         .catch(e => { console.warn('film piece', q, e.message); setTimeout(() => { if (ver === this.ver) { this.parts[q] = null; this.load() } }, 1500) })
         .finally(() => { if (ver === this.ver) this.loading--; this.load(); this.pump() })
@@ -85,7 +87,7 @@ export class Reel {
     while (L.loading < 2) {
       let best = -1, d = this.pos > 0 ? 8 : 2; for (let q = 0; q < n; q++) { const k = q + .5 - here, c = Math.abs(k) * (k * this.dir < 0 ? 3 : 1); if (!L.parts[q] && c < d) { d = c; best = q } } if (best < 0) return
       const q = best; L.parts[q] = { wait: 1 }; L.loading++
-      fetch(`${this.from}${this.name}-${q}-p.mp4`, { priority: 'high' }).then(r => { if (!r.ok) throw Error('preview ' + r.status); return r.arrayBuffer() }).then(b => { if (L === this.low) L.parts[q] = parse(b) })
+      fetch(`${this.from}${this.name}-${q}-${(net.slow ??= parent.__slow?.()) ? 'q' : 'p'}.mp4`, { priority: 'high' }).then(r => { if (!r.ok) throw Error('preview ' + r.status); return r.arrayBuffer() }).then(b => { if (L === this.low) L.parts[q] = parse(b) })
         .catch(() => { L.off = true }).finally(() => { L.loading--; if (ver === this.ver) { this.load(); this.sketch() } })
     }
   }
@@ -112,7 +114,7 @@ export class Reel {
     if (i === end) { this.since = null; return b }
     if (Math.abs(i - x) > .01) { this.since = null; return i } if (now - (this.since ??= now) > 400) { this.since = null; return b } this.pump(); return a
   }
-  seek(f) { f = Math.min(this.frames - 1, Math.max(0, f)); if (Math.abs(f - this.pos) > .01) this.dir = f > this.pos ? 1 : -1; this.pos = f; this.awake = true; this.load(); this.draw(); this.pump(); this.sketch(); this.fireNear?.(); this.burn() }
+  seek(f) { f = Math.min(this.frames - 1, Math.max(0, f)); if (Math.abs(f - this.pos) > .01) { this.dir = f > this.pos ? 1 : -1; this.moved = performance.now() } this.pos = f; this.awake = true; this.load(); this.draw(); this.pump(); this.sketch(); this.fireNear?.(); this.burn() }
   stop(f) { if (f >= this.frames - 1 || !this.rests.length) return f; let b = f, d = 1e9; for (const r of this.rests) if (Math.abs(r - f) < d) { d = Math.abs(r - f); b = r } return b }
   draw() {
     const gl = this.gl; if (!gl) return; let i = Math.floor(this.pos), a = this.pos - i; if (a > .985) { i++; a = 0 } if (a < .015) a = 0
@@ -139,7 +141,7 @@ export class Reel {
   }
   /* ---------- the sharp picture at rest ---------- */
   settle() {
-    const i = Math.round(this.pos); if (!this.gl || this.pos !== i || this.sharp.has(i) || this.fade?.at === i || !this.rests.includes(i)) return
+    if (net.slow) setTimeout(() => this.load(), 450); const i = Math.round(this.pos); if (!this.gl || this.pos !== i || this.sharp.has(i) || this.fade?.at === i || !this.rests.includes(i)) return
     const url = `${this.from}rest/${this.name}-${String(i).padStart(4, '0')}.webp`, mine = this.asking = Symbol()
     fetch(url, { priority: 'high' }).then(r => r.blob()).then(b => createImageBitmap(b)).then(async im => {
       for (let n = 0; n < 8 && !this.cache.has(i) && this.asking === mine; n++) await new Promise(r => setTimeout(r, 30))
