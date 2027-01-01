@@ -73,7 +73,7 @@ function mount(t) {
 }
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { mount(all.find(t => t.el === e.target)); io.unobserve(e.target) } }), { rootMargin: '150% 0px' })
 /* while someone looks at the first screen, the first picture of every section below is fetched, one after the other */
-const ahead = ['water.webp', 'turn/0-000.webp', 'aerial.webp', 'shade-1.webp', 'stone.webp', ...[...Array(3).keys()].map(k => `water-${k}-p.mp4`), ...[...Array(19).keys()].map(k => `journey-${k}-p.mp4`)], warm = () => { const n = ahead.shift(); if (!n || n.endsWith('mp4') && navigator.connection?.saveData) return; if (n.endsWith('mp4')) return fetch('media/' + n).then(r => r.arrayBuffer()).then(warm, warm); const i = new Image(); i.onload = i.onerror = warm; i.src = 'media/' + n }; setTimeout(warm, 900)
+const ahead = ['water.webp', 'water-0-p.mp4', 'water-1-p.mp4', 'water-2-p.mp4', 'turn/0-000.webp', 'aerial.webp', ...[...Array(19).keys()].map(k => `journey-${k}-p.mp4`), 'shade-1.webp', 'stone.webp'], warm = () => { const n = ahead.shift(); if (!n || n.endsWith('mp4') && navigator.connection?.saveData) return; if (n.endsWith('mp4')) return fetch('media/' + n).then(r => r.arrayBuffer()).then(warm, warm); const i = new Image(); i.onload = i.onerror = warm; i.src = 'media/' + n }; setTimeout(warm, 900)
 mount(all[0]); all.forEach(t => io.observe(t.el)); addEventListener('scroll', syncAll, { passive: true }); addEventListener('resize', syncAll)
 </script>
 </body>
