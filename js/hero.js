@@ -16,9 +16,11 @@
   const day = document.getElementById('day'), night = document.getElementById('night'), nights = [...document.querySelectorAll('.night')], dark = () => root.dataset.theme === 'dark'
   let seen = true, timer = 0, loaded = null
   const play = v => { if (seen && !document.hidden && !calm) v.play().catch(() => { }) }
-  const file = (v, n) => { if (!v.src && !calm) { v.preload = 'auto'; v.src = `media/hero/${n}-${size}.mp4` } }
+  const file = (v, n) => { if (!v.src && !calm) { v.preload = 'auto'; v.style.opacity = 0; v.addEventListener('playing', () => { if (v.style.opacity !== '') match(v, n) ? v.style.opacity = '' : v.remove() }); v.src = `media/hero/${n}-${size}.mp4` } }
+  // the moving picture is shown only where its empty background has exactly the page's colour; otherwise the photograph stays
+  const match = (v, n) => { const c = document.createElement('canvas'), want = n === 'day' ? [255, 255, 255] : [19, 27, 38]; c.width = c.height = 1; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, v.videoWidth * .45, 4, 4, 4, 0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; return want.every((x, k) => Math.abs(x - d[k]) < 7) }
   // the night pictures are fetched once the day is on screen, so that the switch is instant
-  const loadNight = () => loaded ??= Promise.all([...document.querySelectorAll('.night img')].map(i => { i.src = i.dataset.src; return i.decode().catch(() => { }) })).then(() => { if (!(navigator.connection?.downlink < 8)) file(night, 'night'); nights.forEach(n => { n.offsetWidth; n.classList.add('ready') }) })
+  const loadNight = () => loaded ??= Promise.all([...document.querySelectorAll('.night img')].map(i => { i.src = mq.matches ? i.dataset.src.replace('.webp', '-m.webp') : i.dataset.src; return i.decode().catch(() => { }) })).then(() => { if (!(navigator.connection?.downlink < 8)) file(night, 'night'); nights.forEach(n => { n.offsetWidth; n.classList.add('ready') }) })
   const show = first => {
     mode.setAttribute('aria-checked', String(dark())); clearTimeout(timer)
     const on = dark() ? night : day, off = dark() ? day : night

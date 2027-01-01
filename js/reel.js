@@ -186,7 +186,7 @@ export class Reel {
   /* far off screen: the fire pauses and the pictures' memory goes back */
   rest() { this.awake = false; if (!this.cache.size || this.busy || !this.gl) return; for (const k of [...this.cache.keys()]) if (Math.abs(k - this.pos) > 2) this.drop(k); for (const [k, t] of this.low.cache) { this.free.push(t); this.low.cache.delete(k) } for (const t of this.free) this.gl.deleteTexture(t); this.free = [] }
   wake() { if (this.awake) return; this.awake = true; this.pump(); this.sketch(); this.burn() }
-  keep(i, src) { if (!this.gl || this.sharp.has(i)) return; const old = this.cache.get(i); this.cache.set(i, this.put(old || this.texture(), src)) }
+  keep(i, src) { if (!this.gl || this.sharp.has(i)) return; const old = this.cache.get(i), t = old || this.texture(); try { this.put(t, src) } catch { this.fault = Error('picture'); if (!old) this.free.push(t); return } this.cache.set(i, t) }
   async decode(a, z, part) {
     const s0 = a % this.seg, ver = this.ver
     if (this.codec) {
@@ -194,7 +194,7 @@ export class Reel {
       if (!this.dec || this.dec.state === 'closed') { this.dec = new VideoDecoder({ output: f => { if (this.decoding === this.ver) this.keep(f.timestamp, f); f.close() }, error: e => { this.fault = e } }); this.cfg = null }
       if (this.cfg !== part) { this.dec.configure({ codec: part.codec, description: part.description, optimizeForLatency: true }); this.cfg = part }
       for (let i = a; i < z; i++) this.dec.decode(new EncodedVideoChunk({ type: i === a ? 'key' : 'delta', timestamp: i, data: part.samples[s0 + i - a] }))
-      await this.dec.flush(); if (this.fault) { const e = this.fault; this.fault = null; throw e }
+      await Promise.race([this.dec.flush(), new Promise((_, x) => setTimeout(x, 5000, Error('decoder stalled')))]); if (this.fault) { const e = this.fault; this.fault = null; throw e }
     } else {
       const v = this.v ??= Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto' }), once = n => new Promise((r, x) => { v.addEventListener(n, r, { once: true }); v.addEventListener('error', () => x(Error('video')), { once: true }) })
       if (v.src !== part.src) { v.src = part.src; await once('loadeddata') }

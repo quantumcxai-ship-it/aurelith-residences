@@ -145,7 +145,7 @@ svg{display:block;flex:none}
 @media (max-width:640px){
   html,body{height:100dvh}
   .screen{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr auto auto;height:100dvh;
-    padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 14px) calc(env(safe-area-inset-left) + 14px);row-gap:12px}
+    padding:calc(var(--vt,0px) + 12px) calc(env(safe-area-inset-right) + 14px) calc(var(--vb,0px) + 10px) calc(env(safe-area-inset-left) + 14px);row-gap:12px}
   .main,.railinner{display:contents;zoom:1}
   .z{position:relative;zoom:var(--mc);left:auto;right:auto;top:auto;bottom:auto;width:auto;height:auto}
   .ztl{grid-column:1;grid-row:1;min-width:0;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px;row-gap:12px;align-self:start}
@@ -188,8 +188,8 @@ svg{display:block;flex:none}
 .viewer::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 70%,rgba(16,31,54,.93) 77%),radial-gradient(70% 62% at 0 0,rgba(16,31,54,.94) 30%,transparent)}.sheet{position:absolute;left:41.5%;top:52%;width:min(69vw,112vh);aspect-ratio:1;transform:translate(-50%,-50%);will-change:transform}.sheet canvas,.sheet .sharp{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.sheet .sharp{opacity:0;transition:opacity .18s}.sheet .sharp.on{opacity:1}.sheet canvas[hidden]{display:none}
 .mpin{position:absolute;width:0;height:0;pointer-events:none;transform-origin:0 0}.mpin[hidden]{display:none}.mpin i{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgba(47,111,232,.75)}.mpin b{position:absolute;bottom:16px;left:0;transform:translateX(-50%);white-space:nowrap;font:500 13px/1 var(--f-ui);padding:8px 11px;border-radius:9px;background:rgba(16,31,54,.88);color:#fff}
 .ctl{position:fixed;left:41.5%;bottom:24px;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto;border-radius:12px;z-index:3}.ctl button{width:42px;height:42px;border:0;border-radius:11px;background:rgba(66,84,115,.72);color:#dbe6f4;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}.ctl button:hover{background:rgba(88,110,148,.85)}.ctl button:focus-visible{outline:2px solid #6ea2ee}
-.hint{position:fixed;left:41.5%;bottom:78px;transform:translateX(-50%);color:#b9c8dd;font:400 13px/1.3 var(--f-ui);white-space:nowrap;pointer-events:none;transition:opacity .4s;z-index:3}.viewer[data-used]~#stage .hint{opacity:0}
-@media(max-width:640px){.viewer::after{background:linear-gradient(rgba(16,31,54,.9) 12%,transparent 23%,transparent 66%,rgba(16,31,54,.95) 74%)}.sheet{left:50%;top:36.5%;width:122vw}.ctl{left:14px;transform:none;bottom:auto;top:calc(100dvh - 285.4px*var(--sm,1) - 142px);gap:5px}.ctl button{width:38px;height:38px}.hint{display:none}}
+.dots{display:none}.hint{position:fixed;left:41.5%;bottom:78px;transform:translateX(-50%);color:#b9c8dd;font:400 13px/1.3 var(--f-ui);white-space:nowrap;pointer-events:none;transition:opacity .4s;z-index:3}.viewer[data-used]~#stage .hint{opacity:0}
+@media(max-width:640px){.viewer::after{background:linear-gradient(rgba(16,31,54,.9) 12%,transparent 23%,transparent 66%,rgba(16,31,54,.95) 74%)}.sheet{left:50%;top:calc((100dvh - var(--vb,0px) - 285.4px*var(--sm,1))*.49);width:106vw}.ctl{left:14px;transform:none;bottom:auto;top:calc(100dvh - var(--vb,0px) - 285.4px*var(--sm,1) - 164px);gap:5px}.rail{gap:calc(100vw - 394px*var(--sm,1))!important;padding:0 calc((100vw - 394px*var(--sm,1))/2)!important}.dots{grid-column:1/-1;grid-row:5;display:flex!important;justify-content:center;gap:2px;margin:-4px 0;pointer-events:auto}.dots button{width:30px;height:20px;border:0;background:none;display:grid;place-items:center}.dots i{width:7px;height:7px;border-radius:9px;background:rgba(219,230,244,.35);transition:width .3s,background .3s}.dots .on i{width:20px;background:#dbe6f4}.ctl button{width:38px;height:38px}.hint{display:none}}
 </style>
 </head>
 <body>
@@ -263,6 +263,7 @@ svg{display:block;flex:none}
   </div>
 
   <!-- right rail -->
+  <div class="dots" role="group" aria-label="Cards"><button class="on" aria-label="The house"><i></i></button><button aria-label="Room finder"><i></i></button><button aria-label="Inside the house"><i></i></button></div>
   <aside class="rail">
    <div class="railinner">
     <section class="card glass c1" aria-label="Listing">
@@ -334,7 +335,7 @@ svg{display:block;flex:none}
 <script>
 (function(){
   /* viewport fitter */
-  var W=1448,H=1086,RAIL_MAX=1.2,CARD_W=394,CARD_H=285.4,CARD_WFRAC=0.80,CARD_HFRAC=0.38;
+  var W=1448,H=1086,RAIL_MAX=1.2,CARD_W=394,CARD_H=285.4,CARD_WFRAC=0.93,CARD_HFRAC=0.38;
   var root=document.documentElement;
   function fit(){
     var cw=root.clientWidth, ch=root.clientHeight;
@@ -342,10 +343,10 @@ svg{display:block;flex:none}
     var vh=window.visualViewport?window.visualViewport.height:window.innerHeight;
     var s=Math.min(cw/W, ch/H);
     var sr=Math.max(s, Math.min(ch/H, s*RAIL_MAX));
-    var sm=Math.min(1, vw*CARD_WFRAC/CARD_W, vh*CARD_HFRAC/CARD_H);
+    var vb=parseFloat(root.style.getPropertyValue("--vb"))||0; vh-=vb; var sm=Math.min(1.1, vw*CARD_WFRAC/CARD_W, vh*CARD_HFRAC/CARD_H);
     root.style.setProperty('--s',s);
     root.style.setProperty('--sr',sr);
-    root.style.setProperty('--railh',vh/sr);
+    root.style.setProperty('--railh',(vh+vb)/sr);
     root.style.setProperty('--sm',sm);
     root.style.setProperty('--hairpx',(1/sr)+'px');
     root.style.setProperty('--ztlz',s*1.3);

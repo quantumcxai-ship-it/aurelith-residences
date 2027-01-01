@@ -4,6 +4,8 @@
   try { if (parent !== window && parent.__theme) top = parent } catch (e) { }
   var saved; try { saved = localStorage.getItem('aurelith-theme') } catch (e) { }
   root.dataset.theme = top !== window ? parent.document.documentElement.dataset.theme : saved === 'dark' ? 'dark' : 'light'
+  // what the browser's own bars cover (index.html measures it)
+  try { if (top !== window && parent.__inset) { var inset = parent.__inset(); root.style.setProperty('--vt', inset.top + 'px'); root.style.setProperty('--vb', inset.bottom + 'px') } } catch (e) { }
   // which parts exist as a night version: the same pictures and films, by moonlight
   var NIGHT = { pictures: 1, water: 1, journey: 0 }, PIC = /^media\/(?:night\/)?((?:card|proc|thumb)-[\w]+|talk|stone-lit|aerial|water)\.(webp|jpg)$/
   window.__night = function (part) { return !!NIGHT[part] && root.dataset.theme === 'dark' }

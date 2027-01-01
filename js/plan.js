@@ -33,3 +33,7 @@ knob.addEventListener('keydown', e => { const s = 1 / ROOMS.length, k = { ArrowR
 render(false)
 /* "View floor plan": back to the whole ground floor */
 $('#still').addEventListener('click', e => { e.preventDefault(); part('ground') })
+/* phones: one card at a time, the dots show which */
+const rail = $('.rail'), dots = [...document.querySelectorAll('.dots button')], wide = () => (rail.scrollWidth - rail.clientWidth) / (dots.length - 1) || 1
+rail.addEventListener('scroll', () => { const n = Math.round(rail.scrollLeft / wide()); dots.forEach((d, k) => d.classList.toggle('on', k === n)) }, { passive: true })
+dots.forEach((d, k) => d.onclick = () => rail.scrollTo({ left: k * wide(), behavior: 'smooth' }))

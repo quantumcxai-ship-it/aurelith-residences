@@ -1,4 +1,6 @@
+/
+  Link: </js/theme.js>; rel=preload; as=script
 /media/*
-  Cache-Control: public, max-age=14400
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /fonts/*
   Cache-Control: public, max-age=604800

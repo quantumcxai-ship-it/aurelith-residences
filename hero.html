@@ -6,14 +6,13 @@
 <title>Aurelith | A house on the lake</title>
 <meta name="description" content="Aurelith is a concept residence on a Nordic lake. Scroll from the air to the fireside.">
 <script src="js/theme.js"></script>
-<link rel="preload" as="image" type="image/avif" href="media/hero/day.avif" fetchpriority="high"><link rel="preload" as="image" type="image/avif" href="media/hero/day-house.avif" fetchpriority="high">
 <link rel="stylesheet" href="hero.css">
 </head>
 <body>
 <section class="hero">
   <!-- the same view twice, by day with the lamps off and by night with the lamps on; the wind never stops -->
   <div class="plates plates--back">
-    <picture><source type="image/avif" srcset="media/hero/day.avif"><img class="plate" src="media/hero/day.webp" alt="The black timber house with a glass gable, a slate roof and an oak front door" fetchpriority="high"></picture>
+    <picture><source type="image/avif" media="(max-width:1000px)" srcset="media/hero/day-m.avif"><source type="image/avif" srcset="media/hero/day.avif"><img class="plate" src="media/hero/day.webp" alt="The black timber house with a glass gable, a slate roof and an oak front door" fetchpriority="high"></picture>
     <video class="plate" id="day" muted loop playsinline preload="auto" aria-hidden="true"></video>
     <div class="night"><img class="plate" data-src="media/hero/night.webp" alt="">
     <video class="plate" id="night" muted loop playsinline preload="none" aria-hidden="true"></video></div>
@@ -26,7 +25,7 @@
   </h1>
 
   <div class="plates plates--front" aria-hidden="true">
-    <picture><source type="image/avif" srcset="media/hero/day-house.avif"><img class="plate" src="media/hero/day-house.webp" alt="" fetchpriority="high"></picture>
+    <picture><source type="image/avif" media="(max-width:1000px)" srcset="media/hero/day-house-m.avif"><source type="image/avif" srcset="media/hero/day-house.avif"><img class="plate" src="media/hero/day-house.webp" alt="" fetchpriority="high"></picture>
     <div class="night"><img class="plate" data-src="media/hero/night-house.webp" alt="">
     <img class="plate unlit" data-src="media/hero/unlit-1.webp" alt="">
     <img class="plate unlit" data-src="media/hero/unlit-2.webp" alt="">
@@ -78,8 +77,8 @@
       <div class="card">
         <div class="card__thumb"><img src="media/hero/card-shell.jpg" alt="The glass gable at dusk" fetchpriority="high"></div>
         <figcaption class="card__text">
-          <h3>Charred<br>timber</h3>
-          <p>Black boards and grey<br>slate hold the quiet.<br>And the glass between is<br>two floors of daylight.</p>
+          <h3>Charred <br>timber</h3>
+          <p>Black boards and grey <br>slate hold the quiet. <br>And the glass between is <br>two floors of daylight.</p>
         </figcaption>
       </div>
     </figure>
@@ -89,8 +88,8 @@
       <span class="pin__line"></span>
       <div class="card">
         <figcaption class="card__text">
-          <h3>The oak<br>door</h3>
-          <p>Just arrive. And rest.<br>The fire is lit, and the<br>hall leads to the water.</p>
+          <h3>The oak <br>door</h3>
+          <p>Just arrive. And rest. <br>The fire is lit, and the <br>hall leads to the water.</p>
         </figcaption>
         <div class="card__thumb"><img src="media/hero/card-door.jpg" alt="The oak front door with its long black handle" fetchpriority="high"></div>
       </div>
