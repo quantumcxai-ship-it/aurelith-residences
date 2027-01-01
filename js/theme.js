@@ -7,7 +7,7 @@
   // what the browser's own bars cover (index.html measures it)
   try { if (top !== window && parent.__inset) { var inset = parent.__inset(); root.style.setProperty('--vt', inset.top + 'px'); root.style.setProperty('--vb', inset.bottom + 'px') } } catch (e) { }
   // which parts exist as a night version: the same pictures and films, by moonlight
-  var NIGHT = { pictures: 1, water: 1, journey: 0 }, PIC = /^media\/(?:night\/)?((?:card|proc|thumb)-[\w]+|talk|stone-lit|aerial|water)\.(webp|jpg)$/
+  var NIGHT = { pictures: 1, water: 1, journey: 0 }, PIC = /^media\/(?:night\/)?((?:card|proc|thumb)-[\w]+|talk|rock-lit|aerial|water)\.(webp|jpg)$/
   window.__night = function (part) { return !!NIGHT[part] && root.dataset.theme === 'dark' }
   window.__pic = function (src) { var m = PIC.exec(src); return m ? (window.__night(m[1] === 'water' ? 'water' : m[1] === 'aerial' || m[1] === 'card-door' ? 'journey' : 'pictures') ? 'media/night/' : 'media/') + m[1] + '.' + m[2] : src }
   function pictures(first) {
