@@ -5,7 +5,7 @@
   var saved; try { saved = localStorage.getItem('aurelith-theme') } catch (e) { }
   root.dataset.theme = top !== window ? parent.document.documentElement.dataset.theme : saved === 'dark' ? 'dark' : 'light'
   // which parts exist as a night version: the same pictures and films, by moonlight
-  var NIGHT = { pictures: 1, water: 1, journey: 0 }, PIC = /^media\/(?:night\/)?((?:card|proc|thumb)-[\w]+|talk|aerial|water)\.(webp|jpg)$/
+  var NIGHT = { pictures: 1, water: 1, journey: 0 }, PIC = /^media\/(?:night\/)?((?:card|proc|thumb)-[\w]+|talk|stone-lit|aerial|water)\.(webp|jpg)$/
   window.__night = function (part) { return !!NIGHT[part] && root.dataset.theme === 'dark' }
   window.__pic = function (src) { var m = PIC.exec(src); return m ? (window.__night(m[1] === 'water' ? 'water' : m[1] === 'aerial' || m[1] === 'card-door' ? 'journey' : 'pictures') ? 'media/night/' : 'media/') + m[1] + '.' + m[2] : src }
   function pictures(first) {
