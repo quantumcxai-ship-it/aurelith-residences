@@ -1,4 +1,4 @@
-/* The still fjord loops; scrolling moves the camera over the water, across the terrace and through the glass to the fire. */
+/* The still lake loops; scrolling moves the camera over the water, across the terrace and through the glass to the fire. */
 import { Reel, Camera } from './reel.js'
 const [info, rests] = await Promise.all(['water', 'rest-water'].map(n => fetch(`media/${n}.json`).then(r => r.json()))), $ = s => document.querySelector(s), v = $('#video1'), title = $('.bottom-text'), beats = [...document.querySelectorAll('.beat')].map(e => ({ e, a: +e.dataset.a, z: +e.dataset.z })), END = info.frames + 30, cl = (v, a, b) => Math.min(b, Math.max(a, v))
 let real = false, pos = 0

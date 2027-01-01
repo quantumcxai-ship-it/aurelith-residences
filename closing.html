@@ -43,101 +43,6 @@
 </head>
 <body>
 
-  <!-- ========== NAVBAR (Fixed) ========== -->
-  <nav id="navbar" style="
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 100;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 20px 36px;
-  ">
-    <span style="
-      font-family: 'Geist', sans-serif; font-weight: 700;
-      font-size: 24px;
-      letter-spacing: -0.03em;
-      color: #241f21;
-      line-height: 1;
-      user-select: none;
-    ">Aurelith</span>
-
-    <div id="nav-pills" style="display: flex; align-items: center; gap: 6px;">
-      <div style="display: flex; align-items: center; padding: 0;">
-        <button class="nav-btn active" data-to="opening:properties" onclick="setActiveNav(this)">Residence</button>
-        <button class="nav-btn" data-to="plan" onclick="setActiveNav(this)">Floor plan</button>
-        <button class="nav-btn" data-to="journey" onclick="setActiveNav(this)">Journey</button>
-        <button class="nav-btn" data-to="water" onclick="setActiveNav(this)">Water</button>
-      </div>
-      <div role="button" tabindex="0" data-to="hero" aria-label="Back to the top" style="
-        display: inline-flex;
-        align-items: center;
-        gap: 3px;
-        background: rgba(248,245,240,0.88);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border-radius: 100px;
-        padding: 8px 14px;
-        cursor: pointer;
-        box-shadow: 0 2px 20px rgba(0,0,0,0.1);
-      ">
-        <span style="font-family: 'Geist', sans-serif; font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: #241f21;">Top</span>
-        <svg height="10" viewBox="0 0 12 12" fill="none" style="width: 10px; height: 10px; transform: rotate(180deg);">
-          <path fill-rule="evenodd" clip-rule="evenodd" d="M9.291 4.291a.9.9 0 00-1.273 0L6.884 6.274a1.25 1.25 0 01-1.768 0L3.134 4.291A.9.9 0 001.86 5.14l3.61 3.61.318.317a.9.9 0 001.273 0l.318-.318 3.61-3.61A.9.9 0 009.29 4.29z" fill="#241f21"/>
-        </svg>
-      </div>
-    </div>
-
-    <!-- Mobile hamburger (hidden on desktop) -->
-    <button id="mobile-menu-btn" onclick="toggleMobileMenu()" style="
-      display: none;
-      background: rgba(248,245,240,0.88);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: none;
-      border-radius: 100px;
-      width: 42px;
-      height: 42px;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      box-shadow: 0 2px 20px rgba(0,0,0,0.1);
-    " aria-label="Menu">
-      <svg width="18" height="14" viewBox="0 0 18 14" fill="none">
-        <path d="M1 1h16M1 7h16M1 13h16" stroke="#241f21" stroke-width="1.6" stroke-linecap="round"/>
-      </svg>
-    </button>
-  </nav>
-
-  <!-- Mobile dropdown -->
-  <div id="mobile-menu" style="
-    display: none;
-    position: fixed;
-    top: 70px;
-    left: 16px;
-    right: 16px;
-    z-index: 99;
-    background: rgba(248,245,240,0.96);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border-radius: 18px;
-    padding: 8px;
-    box-shadow: 0 8px 40px rgba(0,0,0,0.14);
-  ">
-    <button class="mobile-nav-item" data-to="opening:properties" onclick="toggleMobileMenu()">Residence</button>
-    <button class="mobile-nav-item" data-to="plan" onclick="toggleMobileMenu()">Floor plan</button>
-    <button class="mobile-nav-item" data-to="journey" onclick="toggleMobileMenu()">Journey</button>
-    <button class="mobile-nav-item" data-to="water" onclick="toggleMobileMenu()">Water</button>
-    <div role="button" tabindex="0" data-to="hero" onclick="toggleMobileMenu()" style="padding: 12px 20px 8px; display: flex; align-items: center; gap: 4px;">
-      <span style="font-family: 'Geist', sans-serif; font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: #241f21;">Top</span>
-      <svg height="10" viewBox="0 0 12 12" fill="none" style="width: 10px; height: 10px; transform: rotate(180deg);">
-        <path fill-rule="evenodd" clip-rule="evenodd" d="M9.291 4.291a.9.9 0 00-1.273 0L6.884 6.274a1.25 1.25 0 01-1.768 0L3.134 4.291A.9.9 0 001.86 5.14l3.61 3.61.318.317a.9.9 0 001.273 0l.318-.318 3.61-3.61A.9.9 0 009.29 4.29z" fill="#241f21"/>
-      </svg>
-    </div>
-  </div>
-
   <!-- ========== HERO SECTION ========== -->
   <div id="hero-section" style="position: relative; width: 100%; min-height: 100vh; overflow: visible; font-family: 'Geist', sans-serif; font-weight: 500;">
 
@@ -398,97 +303,24 @@
           margin: 0;
           opacity: 0.75;
         ">
-          Aurelith is a concept residence by QuantumCX. The house, the settlement and the fjord are a 3D model.
+          Aurelith is a concept residence by QuantumCX. The house, the settlement and the lake are a 3D model.
         </p>
       </div>
     </div>
   </section>
 
-  <!-- ========== STYLES FOR NAV BUTTONS ========== -->
+  <!-- ========== SIZES ========== -->
   <style>
-    .nav-btn {
-      position: relative;
-      background: rgba(248,245,240,0.92);
-      border: none;
-      border-radius: 12px;
-      padding: 13px 22px 8px;
-      cursor: pointer;
-      font-family: 'Geist', sans-serif; font-weight: 500;
-      font-size: 13px;
-      text-transform: uppercase;
-      letter-spacing: 0.07em;
-      color: #241f21;
-      font-weight: 500;
-      box-shadow: none;
-      transition: background 0.2s;
-      white-space: nowrap;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      height: 40px;
-      box-sizing: border-box;
-    }
-    .nav-btn.active {
-      font-weight: 700;
-    }
-    .nav-btn.active::after {
-      content: '';
-      position: absolute;
-      bottom: 3px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 3px;
-      height: 3px;
-      border-radius: 50%;
-      background: #241f21;
-      display: block;
-    }
-
-    .mobile-nav-item {
-      display: block;
-      width: 100%;
-      text-align: left;
-      background: none;
-      border: none;
-      padding: 14px 20px;
-      font-family: 'Geist', sans-serif; font-weight: 500;
-      font-size: 13px;
-      text-transform: uppercase;
-      letter-spacing: 0.07em;
-      color: #241f21;
-      cursor: pointer;
-      border-bottom: 1px solid rgba(40,36,37,0.08);
-    }
-
     /* Responsive */
     @media (max-width: 767px) {
-      #nav-pills { display: none !important; }
-      #mobile-menu-btn { display: flex !important; }
-      #navbar { padding: 16px 20px !important; }
       #panel-left { display: none !important; }
       #panel-right { display: none !important; }
       body { --sw: 175vw; --st: 45vh; }
-    }
-    @media (min-width: 768px) {
-      #mobile-menu-btn { display: none !important; }
-      #mobile-menu { display: none !important; }
     }
   </style>
 
   <!-- ========== JAVASCRIPT ========== -->
   <script>
-    // --- Nav ---
-    function setActiveNav(btn) {
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-    }
-
-    let mobileMenuOpen = false;
-    function toggleMobileMenu() {
-      mobileMenuOpen = !mobileMenuOpen;
-      document.getElementById('mobile-menu').style.display = mobileMenuOpen ? 'block' : 'none';
-    }
-
     // --- The lamps come on where the bird once landed ---
     const lit = document.getElementById('lit');
     const lamps = on => { lit.style.opacity = on ? 1 : 0; };
@@ -522,10 +354,10 @@
 
 <style>
 /* dark mode: the same stone wall and leaf shadows by moonlight */
-#hero-section>video,#section2>video{transition:filter .9s ease}#hero-section span,#section2 p,#panel-left p,.nav-btn,#nav-pills>div{transition:color .9s ease,background-color .9s ease}
+#hero-section>video,#section2>video{transition:filter .9s ease}#hero-section span,#section2 p,#panel-left p{transition:color .9s ease,background-color .9s ease}
 [data-theme=dark]{color-scheme:dark}[data-theme=dark] :is(#hero-section,#section2)>video{filter:brightness(.2) saturate(.55)}[data-theme=dark] #hero-section>video+div,[data-theme=dark] #section2>video+div{background:rgba(22,34,58,.42)!important}
-[data-theme=dark] :is(#navbar>span,#hero-section>div>span,#panel-left p,#panel-left span,#section2 p,.nav-btn,.mobile-nav-item,#nav-pills span,#mobile-menu span){color:#efe9de!important}[data-theme=dark] :is(#panel-left svg path,#section2 svg path,#mobile-menu-btn path){stroke:#efe9de}[data-theme=dark] :is(#nav-pills svg path,#mobile-menu svg path){fill:#efe9de}
-[data-theme=dark] :is(.nav-btn,#nav-pills>div:last-child,#mobile-menu-btn){background:rgba(30,39,55,.9)!important}[data-theme=dark] #mobile-menu{background:rgba(22,29,42,.97)!important}[data-theme=dark] .nav-btn.active::after{background:#efe9de}[data-theme=dark] .mobile-nav-item{border-color:rgba(239,233,222,.1)}[data-theme=dark] #panel-left>div{border-color:rgba(239,233,222,.25)!important}[data-theme=dark] #section2>div:last-child>div:first-child{background:rgba(239,233,222,.3)!important}
+[data-theme=dark] :is(#hero-section>div>span,#panel-left p,#panel-left span,#section2 p){color:#efe9de!important}[data-theme=dark] :is(#panel-left svg path,#section2 svg path){stroke:#efe9de}
+[data-theme=dark] #panel-left>div{border-color:rgba(239,233,222,.25)!important}[data-theme=dark] #section2>div:last-child>div:first-child{background:rgba(239,233,222,.3)!important}
 </style>
 <script type="module" src="js/go.js"></script>
 </body>

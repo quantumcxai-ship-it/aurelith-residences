@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <script src="js/theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aurelith | A house on the fjord</title>
-<meta name="description" content="Aurelith is a concept residence on a Nordic fjord. Scroll from the air to the fireside.">
+<title>Aurelith | A house on the lake</title>
+<meta name="description" content="Aurelith is a concept residence on a Nordic lake. Scroll from the air to the fireside.">
 
 <style>
 /* latin-ext */
@@ -188,7 +188,7 @@ body,.card,.proc-box,.chart{transition:background-color .9s ease,color .9s ease}
         <div class="proc-box reveal">
           <div class="fade-swap" id="procText">
             <h3 id="procTitle">The shell</h3>
-            <p class="desc muted" id="procDesc">Charred timber boards, a slate roof at forty-five degrees and a glass gable at each end, one for the road and one for the fjord.</p>
+            <p class="desc muted" id="procDesc">Charred timber boards, a slate roof at forty-five degrees and a glass gable at each end, one for the road and one for the lake.</p>
           </div>
           <a href="#plan" data-to="plan" class="btn-line">See the floor plan</a>
           <div class="proc-nav" role="tablist" aria-label="Our process">
@@ -227,7 +227,7 @@ body,.card,.proc-box,.chart{transition:background-color .9s ease,color .9s ease}
     view:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
   };
   const svg=k=>`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic[k]}</svg>`;
-  const props=[{"t": "The Living Room", "p": "Ground floor", "l": "Fireplace / Sofa / Dining table", "s": [["area", "104 m²"], ["wide", "14.7 m wide"], ["view", "Fjord view"]], "f": 800, "img": "media/card-living.webp", "alt": "The living room with its stone fireplace, sofa and dining table"}, {"t": "The Main Bathroom", "p": "Ground floor", "l": "Freestanding bath / Shower / Two basins", "s": [["area", "15 m²"], ["wide", "3.6 m wide"], ["view", "Fjord view"]], "f": 1420, "img": "media/card-bathroom.webp", "alt": "The main bathroom with a freestanding bath under a window to the fjord"}, {"t": "The Upper Bedroom", "p": "Second floor", "l": "Double bed / Armchair / Glass gable", "s": [["area", "27 m²"], ["wide", "5.8 m wide"], ["view", "Fjord view"]], "f": 1220, "img": "media/card-bedroom.webp", "alt": "The upper bedroom under the roof, with a glass wall to the fjord"}];
+  const props=[{"t": "The Living Room", "p": "Ground floor", "l": "Fireplace / Sofa / Dining table", "s": [["area", "104 m²"], ["wide", "14.7 m wide"], ["view", "Lake view"]], "f": 800, "img": "media/card-living.webp", "alt": "The living room with its stone fireplace, sofa and dining table"}, {"t": "The Main Bathroom", "p": "Ground floor", "l": "Freestanding bath / Shower / Two basins", "s": [["area", "15 m²"], ["wide", "3.6 m wide"], ["view", "Lake view"]], "f": 1420, "img": "media/card-bathroom.webp", "alt": "The main bathroom with a freestanding bath under a window to the lake"}, {"t": "The Upper Bedroom", "p": "Second floor", "l": "Double bed / Armchair / Glass gable", "s": [["area", "27 m²"], ["wide", "5.8 m wide"], ["view", "Lake view"]], "f": 1220, "img": "media/card-bedroom.webp", "alt": "The upper bedroom under the roof, with a glass wall to the lake"}];
   document.getElementById('cards').innerHTML=props.map((p,i)=>`
     <article class="card reveal" data-to="journey" data-frame="${p.f}" style="transition-delay:${i*.15}s">
       <div class="img"><img src="${p.img}" alt="${p.alt}" loading="lazy"></div>
@@ -253,7 +253,7 @@ body,.card,.proc-box,.chart{transition:background-color .9s ease,color .9s ease}
   document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
 
   // Process tabs
-  const steps=[{"t": "The setting", "d": "A wooded point on the fjord, with snow on the far side of the water. One gravel road leads past the neighbours to the last house.", "a": "The settlement and the fjord from the air"}, {"t": "The shell", "d": "Charred timber boards, a slate roof at forty-five degrees and a glass gable at each end, one for the road and one for the fjord.", "a": "The front of the house at dusk"}, {"t": "The rooms", "d": "Oak, granite, linen and plaster. Six bedrooms on two floors, and one long room that holds the kitchen, the table and the fire.", "a": "The kitchen with its granite island"}, {"t": "The evening", "d": "Low sun through the glass, lamps in every room and a fire in the stone hearth.", "a": "The fire in the stone fireplace"}];
+  const steps=[{"t": "The setting", "d": "A wooded point on the lake, with snow on the far side of the water. One gravel road leads past the neighbours to the last house.", "a": "The settlement and the lake from the air"}, {"t": "The shell", "d": "Charred timber boards, a slate roof at forty-five degrees and a glass gable at each end, one for the road and one for the lake.", "a": "The front of the house at dusk"}, {"t": "The rooms", "d": "Oak, granite, linen and plaster. Six bedrooms on two floors, and one long room that holds the kitchen, the table and the fire.", "a": "The kitchen with its granite island"}, {"t": "The evening", "d": "Low sun through the glass, lamps in every room and a fire in the stone hearth.", "a": "The fire in the stone fireplace"}];
   const box=document.getElementById('procText');
   document.querySelectorAll('.proc-nav button').forEach(b=>b.addEventListener('click',()=>{
     document.querySelectorAll('.proc-nav button').forEach(x=>{x.classList.remove('active');x.removeAttribute('aria-selected')});

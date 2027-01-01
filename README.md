@@ -1,6 +1,6 @@
 # Aurelith
 
-A concept residence on a Nordic fjord, shown as a website that scrolls from the air to the fireside. The house, the settlement and the landscape are a 3D model; nothing here is for sale.
+A concept residence on a Nordic lake, shown as a website that scrolls from the air to the fireside. The house, the settlement and the landscape are a 3D model; nothing here is for sale.
 
 Switch to dark mode at the top of the page to see the house at night.
 

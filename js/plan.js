@@ -6,7 +6,7 @@ const PARTS = {
   ground: ['Inside floor area', '363 m² with the wing', 'Rooms', 'Four bedrooms, one long living room', 0, { turn: 0 }],
   second: ['Inside floor area', '151 m² under the roof', 'Rooms', 'Two bedrooms, landing and lounge', 1, { turn: 0 }],
   wing: ['Inside floor area', '103 m²', 'Rooms', 'Three bedrooms, dressing room, two baths', 0, { turn: 0, z: 1.9, at: [13, -1, 4] }],
-  terrace: ['Size', '15 by 8 metres', 'Faces', 'The fjord and the far peaks', 0, { turn: 56, z: 1.5, at: [0, 11, 3.4] }],
+  terrace: ['Size', '15 by 8 metres', 'Faces', 'The lake and the far peaks', 0, { turn: 56, z: 1.5, at: [0, 11, 3.4] }],
   roof: ['Ridge', '12.4 metres above the floor', 'Slope', 'Forty-five degrees, in slate', 2, { turn: 10 }]
 }
 const tabs = [...document.querySelectorAll('.seg button')], press = k => tabs.forEach(t => { const on = t.dataset.k === k; t.classList.toggle('on', on); t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1 })
@@ -18,7 +18,7 @@ tabs.forEach((b, i) => {
 press('ground'); model.show(0); model.paint()
 document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ({ left: () => model.turn(-10), right: () => model.turn(10), in: () => model.step(1.5), out: () => model.step(1 / 1.5), reset: () => { model.mark(null); model.reset() } })[b.dataset.m]())
 /* room finder: name, floor, outlook, width, area, moment of the journey, floor, place in the model */
-const ROOMS = [['Hall', 'Ground', 'Fjord, far end', '3.1 m', 33, 610, 0, [-1.7, -4, 4.4]], ['Great room', 'Ground', 'Fjord', '14.7 m', 104, 740, 0, [1.2, 4.6, 4.4]], ['Kitchen', 'Ground', 'Fjord', 'open', 104, 990, 0, [-4.4, 5.6, 4.4]], ['Landing', 'Second', 'Fjord and peak', '3.8 m', 19, 1100, 1, [-1.4, 1.0, 7.4]], ['Upper bedroom', 'Second', 'Fjord and peak', '5.8 m', 27, 1220, 1, [-5, 1, 7.4]], ['Main bedroom', 'Ground', 'Fjord', '4.6 m', 20, 1320, 0, [10.2, 1.6, 4.4]], ['Main bath', 'Ground', 'Fjord', '3.6 m', 15, 1420, 0, [16, 1.6, 4.4]]]
+const ROOMS = [['Hall', 'Ground', 'Lake, far end', '3.1 m', 33, 610, 0, [-1.7, -4, 4.4]], ['Great room', 'Ground', 'Lake', '14.7 m', 104, 740, 0, [1.2, 4.6, 4.4]], ['Kitchen', 'Ground', 'Lake', 'open', 104, 990, 0, [-4.4, 5.6, 4.4]], ['Landing', 'Second', 'Lake and peak', '3.8 m', 19, 1100, 1, [-1.4, 1.0, 7.4]], ['Upper bedroom', 'Second', 'Lake and peak', '5.8 m', 27, 1220, 1, [-5, 1, 7.4]], ['Main bedroom', 'Ground', 'Lake', '4.6 m', 20, 1320, 0, [10.2, 1.6, 4.4]], ['Main bath', 'Ground', 'Lake', '3.6 m', 15, 1420, 0, [16, 1.6, 4.4]]]
 const track = $('#track'), fill = $('#fill'), knob = $('#knob'); let x = 1.5 / ROOMS.length
 let chosen = -1
 function render(look = true) {
