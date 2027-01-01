@@ -15,7 +15,7 @@
       var old = i.getAttribute('src') || '', day = i.dataset.day || old, src = window.__pic(day.replace(/^media\/hero\/card/, 'media/card')) // the two cards of the first screen live in its own folder
       if (/^media\/night/.test(src)) i.dataset.day = day; else src = /^media\/night/.test(old) ? i.dataset.day || src : day === old ? old : day
       if (src === old) return; if (first === true) { i.src = src; return }
-      var n = new Image(); n.onload = function () { i.src = src; if (i.animate) i.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 600, easing: 'ease' }) }; n.src = src
+      var n = new Image(); n.fetchPriority = 'high'; n.onload = function () { i.src = src; if (i.animate) i.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 600, easing: 'ease' }) }; n.src = src
     })
     document.querySelectorAll('video[poster]').forEach(function (v) { v.poster = window.__pic(v.getAttribute('poster')) })
   }
