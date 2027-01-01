@@ -45,7 +45,7 @@ const unzip = b => new Response(new Blob([b]).stream().pipeThrough(new Decompres
 export class Reel {
   /* name: files <base><name>-<piece>-<l|s>.mp4; info: { frames, seg }; rests: the frames that exist as sharp pictures; fire: true when <name>-fire.* exists */
   constructor(canvas, { base, name, frames, seg, small, onready, rests, fire, calm, night, w, h, blend }) {
-    Object.assign(this, { canvas, base, blend, from: night ? base + 'night/' : base, ver: 0, name, frames, seg, onready, rests: rests || [], calm, size: small ? 's' : 'l', cap: 36 })
+    Object.assign(this, { canvas, base, blend, from: night ? base + 'night/' : base, ver: 0, name, frames, seg, onready, rests: rests || [], calm, size: small || navigator.connection?.saveData || navigator.connection?.downlink < 6 ? 's' : 'l', cap: 36 })
     this.pos = 0; this.dir = 1; this.cache = new Map(); this.parts = []; this.flows = []; this.busy = null; this.drawn = ''; this.shown = -1; this.sharp = new Set(); this.fade = null; this.awake = false; this.loading = 0
     canvas.width = w || (small ? 1280 : 1920); canvas.height = h || (small ? 720 : 1080); this.codec = 'VideoDecoder' in window
     this.setup(); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null }); canvas.addEventListener('webglcontextrestored', () => { this.cache.clear(); this.sharp.clear(); this.free = []; this.fade = null; this.drawn = ''; this.setup(); this.pump() })
@@ -62,17 +62,17 @@ export class Reel {
   put(t, src, w, h) { const gl = this.gl; gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); src ? gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src) : gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); return t }
   bind(unit, t) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t) }
   url(q) { return `${this.from}${this.name}-${q}-${this.size}.mp4` }
-  /* pieces are fetched two at a time, the nearest to the current position first */
+  /* pieces are fetched two at a time, the nearest to the current position first and only a few ahead; small pictures always go before them, and a slow connection gets the lighter film */
   load() {
-    const n = Math.ceil(this.frames / this.seg), here = this.pos / this.seg
+    const n = Math.ceil(this.frames / this.seg), here = this.pos / this.seg, far = this.pos > 0 ? 3.5 : .9
     while (this.loading < 2) {
       let best = -1, d = 1e9
-      for (let q = 0; q < n; q++) { const k = q + .5 - here, c = Math.abs(k) * (k * this.dir < 0 ? 1.6 : 1); if (!this.parts[q] && c < d) { d = c; best = q } }
+      for (let q = 0; q < n; q++) { const k = q + .5 - here, c = Math.abs(k) * (k * this.dir < 0 ? 1.6 : 1); if (!this.parts[q] && c < far && c < d) { d = c; best = q } }
       if (best < 0) return
       const q = best, ver = this.ver; this.parts[q] = { wait: 1 }; this.loading++
-      const get = u => fetch(u).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer() })
+      const t0 = performance.now(), get = u => fetch(u, { priority: 'low' }).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer() })
       if (!this.blend) this.flows[q] ??= get(`${this.base}${this.name}-${q}.flow.gz`).then(unzip).then(b => { this.flows[q] = b }, () => { this.flows[q] = null })
-      get(this.url(q)).then(b => { if (ver === this.ver) this.parts[q] = this.codec ? parse(b) : { src: URL.createObjectURL(new Blob([b], { type: 'video/mp4' })) } })
+      get(this.url(q)).then(b => { if (b.byteLength / (performance.now() - t0) < 2000) this.size = 's'; if (ver === this.ver) this.parts[q] = this.codec ? parse(b) : { src: URL.createObjectURL(new Blob([b], { type: 'video/mp4' })) } })
         .catch(e => { console.warn('film piece', q, e.message); setTimeout(() => { if (ver === this.ver) { this.parts[q] = null; this.load() } }, 1500) })
         .finally(() => { if (ver === this.ver) this.loading--; this.load(); this.pump() })
     }
@@ -81,7 +81,7 @@ export class Reel {
   reach(a, b) {
     const now = performance.now(), d = Math.sign(b - a), top = this.frames - 1, x = Math.min(a, top), y = Math.min(b, top); if (x === y) return b
     let i = d > 0 ? Math.floor(x) : Math.ceil(x); const end = d > 0 ? Math.ceil(y) : Math.floor(y); this.want = end; this.dir = d
-    if (!this.cache.has(i) && !this.cache.has(i + d)) { if (now - (this.since ??= now) > 400) { this.since = null; return b } this.pump(); return a } // nothing here yet
+    if (!this.cache.has(i) && !this.cache.has(i + d)) { if (now - (this.since ??= now) > 400) { this.since = null; this.lost = true; return b } this.pump(); return a } // nothing here yet
     while (i !== end && this.cache.has(i + d)) i += d
     if (i === end) { this.since = null; return b }
     if (Math.abs(i - x) > .01) { this.since = null; return i } if (now - (this.since ??= now) > 400) { this.since = null; return b } this.pump(); return a
@@ -115,9 +115,10 @@ export class Reel {
   settle() {
     const i = Math.round(this.pos); if (!this.gl || this.pos !== i || this.sharp.has(i) || this.fade?.at === i || !this.rests.includes(i)) return
     const url = `${this.from}rest/${this.name}-${String(i).padStart(4, '0')}.webp`, mine = this.asking = Symbol()
-    fetch(url).then(r => r.blob()).then(b => createImageBitmap(b)).then(async im => {
-      for (let n = 0; n < 60 && !this.cache.has(i) && this.asking === mine; n++) await new Promise(r => setTimeout(r, 30))
-      if (this.asking !== mine || this.pos !== i || !this.gl || !this.cache.has(i)) return im.close()
+    fetch(url, { priority: 'high' }).then(r => r.blob()).then(b => createImageBitmap(b)).then(async im => {
+      for (let n = 0; n < 8 && !this.cache.has(i) && this.asking === mine; n++) await new Promise(r => setTimeout(r, 30))
+      if (this.asking !== mine || this.pos !== i || !this.gl) return im.close()
+      if (!this.cache.has(i)) { this.cache.set(i, this.put(this.texture(), im)); this.sharp.add(i); im.close(); return this.draw() } // the film is still on its way: show the photograph first
       const f = this.fade = { at: i, k: 0, tex: this.put(this.texture(), im) }, t0 = performance.now(); im.close()
       const run = now => { if (this.fade !== f || !this.gl) return; f.k = Math.min(1, Math.max(0, now - t0) / 180); if (this.pos !== i) f.k = 1
         if (f.k < 1) { this.draw(); return requestAnimationFrame(run) } const old = this.cache.get(i); if (old) this.free.push(old); this.cache.set(i, f.tex); this.sharp.add(i); this.fade = null; this.draw() }; requestAnimationFrame(run)
@@ -179,7 +180,7 @@ export class Camera {
   run() { if (!this.raf) this.raf = requestAnimationFrame(n => this.step(n)) }
   step(now) {
     const dt = Math.min(50, this.last ? now - this.last : 16); this.last = now; const d = this.target - this.pos, want = Math.abs(d) < .03 ? this.target : this.pos + d * (1 - Math.exp(-dt / this.weight))
-    this.pos = this.reel.reach(this.pos, want); this.paint(this.pos)
+    this.pos = this.reel.reach(this.pos, want); if (this.reel.lost) { this.reel.lost = false; this.pos = this.target } this.paint(this.pos) // no film here yet: go straight to the place, its photograph comes first
     if (this.pos !== this.target) this.raf = requestAnimationFrame(n => this.step(n)); else { this.raf = this.last = 0; this.reel.settle() }
   }
 }
