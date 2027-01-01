@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="description" content="Aurelith is a concept residence on a Nordic fjord. Scroll from the air to the fireside.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230f1b2d'/%3E%3Cpath d='M6 26V15L16 5l10 10v11M11.5 26v-8l4.5-5 4.5 5v8' fill='none' stroke='%23d9d3c7' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<title>Aurelith | A house on the fjord</title>
+<script src="js/theme.js"></script>
+<style>
+/* The sections are the supplied designs, each in its own frame; one page scroll drives them all. */
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000}
+.t{position:relative;height:calc(var(--n,1)*100vh + var(--px,0px));height:calc(var(--n,1)*100dvh + var(--px,0px))}
+.t iframe{position:sticky;top:0;display:block;width:100%;height:100vh;height:100dvh;border:0;background:inherit}
+#hero{background:#fff}#opening{background:#f8f8f8}[data-theme=dark] #hero{background:#131a26}[data-theme=dark] #opening{background:#10151f}
+#water{--px:2100px}#journey{--px:13000px}
+@media (max-width:700px){#opening{--n:5!important}#water{--px:1700px}#journey{--px:10000px}}
+</style>
+</head>
+<body>
+<main>
+<section class="t flow" id="hero" data-title="Aurelith residences"></section>
+<section class="t flow" id="opening" data-title="The residence" style="--n:3.5"></section>
+<section class="t reel" id="water" data-title="From the water" style="background:#000"></section>
+<section class="t" id="plan" data-title="Floor plan" style="background:#101f36"></section>
+<section class="t reel" id="journey" data-title="The journey through the house" style="background:#0b181e"></section>
+<section class="t flow" id="closing" data-title="Closing" style="--n:2;background:#0e0c0a"></section>
+</main>
+<script>
+const all = [...document.querySelectorAll('.t')].map(el => ({ el, id: el.id, want: 0, kind: el.classList.contains('flow') ? 'flow' : el.classList.contains('reel') ? 'reel' : '' }))
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, topOf = t => t.el.getBoundingClientRect().top
+let glide = 0
+/* links glide to their place and always arrive; any scroll by hand takes over */
+const go = (y, b = 'smooth') => {
+  cancelAnimationFrame(glide); y = Math.max(0, Math.min(y, document.documentElement.scrollHeight - innerHeight)); const from = scrollY, d = y - from
+  if (b !== 'smooth' || calm || Math.abs(d) > innerHeight * 7) return scrollTo({ top: y, behavior: 'instant' })
+  const t0 = performance.now(), ms = Math.min(1300, 450 + Math.abs(d) * .25), run = now => { const k = Math.min(1, Math.max(0, now - t0) / ms), e = k < .5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2; scrollTo({ top: from + d * e, behavior: 'instant' }); if (k < 1) glide = requestAnimationFrame(run) }; glide = requestAnimationFrame(run)
+}
+const stop = () => cancelAnimationFrame(glide), hands = w => ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(n => w.addEventListener(n, stop, { passive: true, capture: true })); hands(window)
+function sync(t) {
+  if (!t.win) return; const top = topOf(t), room = t.el.offsetHeight - t.frame.offsetHeight
+  if (t.kind === 'flow') { const y = Math.round(Math.min(Math.max(0, -top), room)); if (y !== t.want || Math.abs(t.win.scrollY - y) > 1) { t.want = y; t.win.scrollTo({ top: y, left: 0, behavior: 'instant' }) } }
+  if (t.kind === 'reel' && t.win.__reel) { const near = top < innerHeight * 1.5 && top + t.el.offsetHeight > -innerHeight * .5, p = Math.min(1, Math.max(0, -top / room)); if (near) { if (p !== t.p) { t.p = p; t.win.__reel(p) } else t.win.__wake() } if (!near) t.win.__rest() }
+}
+const syncAll = () => all.forEach(sync)
+/* links from inside the sections: section, element in it, moment of the journey */
+window.__go = (id, at, frame) => {
+  const t = all.find(x => x.id === id); if (!t) return; mount(t); let y = scrollY + topOf(t)
+  const arrive = n => { const to = at && t.doc?.getElementById(at); if (at && !to && n) return setTimeout(arrive, 50, n - 1); if (frame != null && !t.win?.__at && n) return setTimeout(arrive, 50, n - 1)
+    if (to) y += to.getBoundingClientRect().top + t.win.scrollY; else if (frame != null && t.win?.__at) y += t.win.__at(frame) * (t.el.offsetHeight - t.frame.offsetHeight); go(y) }
+  arrive(100)
+}
+function connect(t) {
+  const { win, doc } = t; hands(win); const s = doc.createElement('style'); s.textContent = t.kind === 'flow' ? 'html{overflow:hidden!important}body{overflow:visible!important}' : 'html,body{overscroll-behavior:auto!important}'; doc.head.append(s)
+  if (t.kind === 'flow') {
+    const size = () => { const h = Math.max(doc.body.offsetHeight, t.frame.offsetHeight); if (Math.abs(h - t.el.offsetHeight) > 1) { const above = topOf(t) + t.el.offsetHeight <= 0, d = h - t.el.offsetHeight; t.el.style.height = h + 'px'; if (above) scrollBy({ top: d, behavior: 'instant' }) } sync(t) }
+    new win.ResizeObserver(size).observe(doc.body); size()
+    win.addEventListener('scroll', () => { if (Math.abs(win.scrollY - t.want) > 2) go(scrollY + topOf(t) + win.scrollY, 'instant') }) // keyboard focus moves the inner page: follow it
+    doc.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a || a.dataset.to) return; e.preventDefault(); const to = a.hash.length > 1 && doc.getElementById(a.hash.slice(1)); go(scrollY + topOf(t) + (to ? to.getBoundingClientRect().top + win.scrollY : 0)) })
+  } else {
+    if (t.kind) doc.documentElement.style.overflow = 'hidden'
+    win.addEventListener('keydown', e => { if (e.defaultPrevented || e.target.closest('[role=slider],[role=tab]')) return; const d = { ArrowDown: 90, ArrowUp: -90, PageDown: innerHeight * .85, PageUp: -innerHeight * .85, ' ': e.target.closest('button') ? 0 : innerHeight * .85 }[e.key]; if (d) { e.preventDefault(); scrollBy({ top: d, behavior: calm ? 'instant' : 'smooth' }) } else if (e.key === 'Home') go(0); else if (e.key === 'End') go(document.body.scrollHeight) })
+  }
+  const wait = setInterval(() => { if (t.kind !== 'reel' || win.__ready) { clearInterval(wait); t.frame.dataset.ready = '1'; sync(t) } }, 40)
+}
+function mount(t) {
+  if (t.frame) return
+  const f = t.frame = document.createElement('iframe'); f.title = t.el.dataset.title; f.allow = 'autoplay'; f.src = t.id + '.html'
+  const wait = setInterval(() => { const w = f.contentWindow, d = f.contentDocument; if (!d || !w.location.pathname.endsWith(t.id + '.html') || d.readyState === 'loading') return; clearInterval(wait); t.win = w; t.doc = d; connect(t) }, 30)
+  t.el.append(f)
+}
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { mount(all.find(t => t.el === e.target)); io.unobserve(e.target) } }), { rootMargin: '150% 0px' })
+mount(all[0]); all.forEach(t => io.observe(t.el)); addEventListener('scroll', syncAll, { passive: true }); addEventListener('resize', syncAll)
+</script>
+</body>
+</html>
