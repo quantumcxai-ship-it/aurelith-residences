@@ -1,5 +1,6 @@
 /* The house as a model on the table. It stands still until someone takes hold of it: drag to turn, pinch, + and - to come closer, drag to move while close.
-   Every 3 degrees is a rendered picture; while turning a small film of them plays, at rest the sharp picture takes over. */
+   Every 3 degrees is a rendered picture; while turning a small film of them plays, at rest the sharp picture takes over.
+   Until that film can be shown (or if it never can) the sharp pictures follow the hand themselves; if not even they arrive, the drawn plan is shown. */
 import { Reel } from './reel.js'
 const N = 120, D2R = Math.PI / 180, C = [[5, 3.7, 4.2], [5, 3.7, 6], [5, 3.7, 7]], TILT = [33, 33, 50], SHIFT = [-.05, -.03, 0], DIST = 57, FOC = 1 / Math.tan(20.5 * D2R), ease = t => t < .5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 /* where a point of the house is in the picture (0..1) */
@@ -11,27 +12,42 @@ export class Model {
   constructor(box, { base = 'media/', onmove } = {}) {
     this.box = box; this.base = base; this.onmove = onmove; this.v = { turn: 0, z: 1, x: 0, y: 0 }; this.floor = -1; this.reels = []; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     this.sheet = box.querySelector('.sheet'); this.canvas = [0, 1, 2].map(() => this.sheet.appendChild(Object.assign(document.createElement('canvas'), { hidden: true, style: 'opacity:0' }))); this.sharp = this.sheet.appendChild(Object.assign(new Image(), { className: 'sharp', fetchPriority: 'high', alt: '', draggable: false })); this.pin = this.sheet.appendChild(Object.assign(document.createElement('div'), { className: 'mpin', hidden: true }))
-    this.from = () => base + (document.documentElement.dataset.theme === 'light' ? 'light/' : ''); addEventListener('themechange', () => { this.sharp.classList.remove('on'); this.reels.forEach(r => r?.look(this.from())); this.settle() }); // on white by day, on deep blue by night
-    this.small = Math.min(innerWidth, innerHeight) < 600; this.ptr = new Map(); this.listen(); new ResizeObserver(() => this.paint()).observe(box)
+    this.from = () => base + (document.documentElement.dataset.theme === 'light' ? 'light/' : ''); addEventListener('themechange', () => { this.reels.forEach(r => r?.look(this.from())); this.settle(); this.wait() }); // on white by day, on deep blue by night
+    this.sharp.addEventListener('load', () => { this.drawing(false); if (!this.live && this.moving) this.follow() }); this.small = Math.min(innerWidth, innerHeight) < 600; this.ptr = new Map(); this.listen(); new ResizeObserver(() => this.paint()).observe(box)
   }
   show(f) {
-    if (f === this.floor) return; this.floor = f; this.canvas.forEach((c, i) => { c.hidden = i !== f }); this.sharp.classList.remove('on')
-    this.reels[f] ??= new Reel(this.canvas[f], { base: this.base, from: this.from(), name: 'turn' + f, frames: N, seg: N, small: this.small, w: this.small ? 720 : 1080, h: this.small ? 720 : 1080, blend: true, onready: () => { this.canvas[f].style.opacity = 1 } }); this.paint(); this.settle()
+    if (f === this.floor) return; this.floor = f; this.canvas.forEach((c, i) => { (this.reels[i]?.canvas || c).hidden = i !== f }); this.hide()
+    this.reels[f] ??= new Reel(this.canvas[f], { base: this.base, from: this.from(), name: 'turn' + f, frames: N, seg: N, small: this.small, w: this.small ? 720 : 1080, h: this.small ? 720 : 1080, blend: true, onready: () => { this.reels[f].canvas.style.opacity = 1; if (this.floor === f) this.drawing(false); if (this.floor === f && this.sharp.getAttribute('src') !== this.face()) this.hide() } }); this.paint(); this.settle(); this.wait()
+  }
+  /* can the film of this floor be seen? Only then may the sharp picture go */
+  get live() { const r = this.reels[this.floor]; return !!r && !!r.on && r.shown >= 0 && !r.stale }
+  hide() { if (this.live) this.sharp.classList.remove('on') }
+  /* the picture in the new colours is slow to come: the drawing stands in, never a dark house on a white page */
+  wait() { clearTimeout(this.tint); this.tint = setTimeout(() => this.cover(), 1200) }
+  cover() { if (this.live || this.sharp.complete && this.sharp.naturalWidth && this.sharp.getAttribute('src') === this.face()) return; this.sharp.classList.remove('on'); this.reels.forEach(r => { if (r?.stale) { r.ghost?.remove(); r.ghost = null; r.canvas.style.opacity = 0 } }); this.drawing(true) }
+  face() { const t = Math.round(this.v.turn / 2) * 2; return `${this.from()}turn/${this.floor}-${String(((t % N) + N) % N).padStart(3, '0')}.webp` }
+  follow() { const src = this.face(); if (this.sharp.complete && this.sharp.getAttribute('src') !== src) { this.sharp.src = src; this.sharp.classList.add('on') } }
+  /* the last resort: the plan as a drawing */
+  drawing(on) {
+    if (!on) { clearTimeout(this.late); this.late = 0; if (this.plan) this.plan.hidden = true; return }
+    if (!this.plan) { const d = document.querySelector('.mini .plan'); if (!d) return; this.plan = document.createElement('div'); this.plan.className = 'drawn'; this.plan.style.cssText = 'position:absolute;inset:22%;color:#fff;text-align:center;font:500 13px/1.5 var(--f-ui);pointer-events:none'; const g = d.cloneNode(true); g.classList.remove('m-wait'); g.style.cssText = 'width:100%;height:100%;opacity:.85'; this.plan.append(g, Object.assign(document.createElement('p'), { textContent: 'Plan of the ground floor. The model is on its way.' })); this.sheet.append(this.plan) }
+    const light = document.documentElement.dataset.theme === 'light'; this.plan.style.color = light ? '#1b2433' : '#fff'; this.plan.firstChild.setAttribute('stroke', 'currentColor'); this.plan.hidden = false
   }
   size() { return this.sheet.offsetWidth }
   limit() { const m = Math.max(0, this.size() * (this.v.z - .62) / 2); this.v.x = clamp(this.v.x, -m, m); this.v.y = clamp(this.v.y, -m, m) }
   paint() {
     if (this.floor < 0) return; const v = this.v, t = ((v.turn % N) + N) % N; this.limit(); this.sheet.style.transform = `translate(-50%,-50%) translate(${v.x}px,${v.y}px) scale(${v.z})`
-    this.reels[this.floor].seek(Math.min(N - 1, t)); if (this.spot) { const [x, y] = project(this.spot, this.floor, t); this.pin.style.left = x * 100 + '%'; this.pin.style.top = y * 100 + '%'; this.pin.style.scale = 1 / v.z } this.onmove?.(v)
+    this.reels[this.floor].seek(Math.min(N - 1, t)); if (this.moving) this.live ? this.hide() : this.follow(); if (this.spot) { const [x, y] = project(this.spot, this.floor, t); this.pin.style.left = x * 100 + '%'; this.pin.style.top = y * 100 + '%'; this.pin.style.scale = 1 / v.z } this.onmove?.(v)
   }
   /* at rest: the nearest sharp picture */
   settle() {
     clearTimeout(this.rest); this.rest = setTimeout(() => {
-      const t = Math.round(this.v.turn / 2) * 2, f = this.floor, n = ((t % N) + N) % N, src = `${this.from()}turn/${f}-${String(n).padStart(3, '0')}.webp`, done = () => { if (this.floor === f && this.v.turn === t) this.sharp.classList.add('on') }
-      if (this.v.turn !== t) this.v.turn = t, this.paint(); if (this.sharp.getAttribute('src') !== src) { this.sharp.classList.remove('on'); this.sharp.src = src } this.sharp.decode().then(done, () => { })
+      this.moving = false; const t = Math.round(this.v.turn / 2) * 2, f = this.floor, n = ((t % N) + N) % N, src = `${this.from()}turn/${f}-${String(n).padStart(3, '0')}.webp`, done = () => { if (this.floor === f && this.v.turn === t && this.sharp.getAttribute('src') === src) { this.sharp.classList.add('on'); this.drawing(false); this.tries = 0 } },
+        fail = () => { if (this.sharp.getAttribute('src') !== src || this.sharp.naturalWidth) return; if (!this.live) this.drawing(true); this.sharp.removeAttribute('src'); this.sharp.classList.remove('on'); clearTimeout(this.again); this.again = setTimeout(() => this.settle(), Math.min(20000, 1000 * 2 ** (this.tries = (this.tries || 0) + 1))) }
+      if (this.v.turn !== t) this.v.turn = t, this.paint(); if (this.sharp.getAttribute('src') !== src) { this.hide(); this.sharp.src = src } if (!this.sharp.naturalWidth && !this.live) this.late ||= setTimeout(() => this.live || this.drawing(true), 5000); this.sharp.decode().then(done, fail)
     }, 140)
   }
-  turned() { this.sharp.classList.remove('on'); this.box.dataset.used = 1 }
+  turned() { this.moving = true; const r = this.reels[this.floor]; if (r) r.wanted = true; this.hide(); if (!this.live) this.follow(); this.box.dataset.used = 1 }
   /* glide to a view: {turn, z} and optionally a point of the house to put in the middle */
   to(view, ms = 900) {
     cancelAnimationFrame(this.raf); const a = { ...this.v }, turn = view.turn ?? a.turn, d = view.turn == null ? 0 : ((turn - a.turn) % N + N * 1.5) % N - N / 2, z = view.z ?? 1; let x = view.x ?? 0, y = view.y ?? 0

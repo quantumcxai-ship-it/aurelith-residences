@@ -34,7 +34,7 @@ function stage(f) {
   if (r !== room) { room = r; $('#pillName').textContent = ROOMS[r][1]; $('#pillSub').textContent = ROOMS[r][2]; $('#floor').textContent = 'Aurelith · ' + ROOMS[r][2] }
   flag($('#question'), 'show', asking); flag($('#summary'), 'show', home); flag($('#scene'), 'blur', home)
 }
-const reel = new Reel(scrub, { base: 'media/', name: 'journey', ...info, rests, fire: true, calm: reduce, night: __night('journey'), small: Math.min(innerWidth, innerHeight) < 600, onready: () => { scrub.classList.add('on'); still.classList.remove('on') } })
+const reel = new Reel(scrub, { base: 'media/', name: 'journey', ...info, rests, fire: true, calm: reduce, night: __night('journey'), small: Math.min(innerWidth, innerHeight) < 600, onready: () => { reel.canvas.classList.add('on'); still.classList.remove('on') } })
 let pos = 0; const paint = p => { pos = p; layout(p); stage(p); reel.seek(Math.min(F - 1, p)) }, cam = new Camera(reel, paint, 120)
 window.__reel = p => { const t = p * (END - 1); if (Math.abs(t - cam.pos) > 420) cam.pos = t - Math.sign(t - cam.pos) * 30; cam.go(t) }
 window.__at = f => f / (END - 1); window.__rest = () => reel.rest(); window.__wake = () => reel.wake()
